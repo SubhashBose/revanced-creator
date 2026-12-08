@@ -6,3 +6,8 @@ revanced*.keystore
 *.aria2
 *aapt2*
 options.toml
+morphe-data/
+*.mpp
+*.apkm
+*.part
+YouTube-IconSet*

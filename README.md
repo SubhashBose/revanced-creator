@@ -1,118 +1,80 @@
-# revanced-creator
+# revanced-creator (Morphe edition)
 
-<p align="center">
-  <img alt="GitHub Workflow Status" src="https://img.shields.io/github/actions/workflow/status/XDream8/revanced-creator/Tests.yml?branch=main&color=red&style=flat-square">
-  <img alt="GitHub" src="https://img.shields.io/github/license/XDream8/revanced-creator?color=blue&style=flat-square">
-  <img alt="GitHub issues" src="https://img.shields.io/github/issues-raw/XDream8/revanced-creator?color=red&style=flat-square">
-  <img alt="GitHub code size in bytes" src="https://img.shields.io/github/languages/code-size/XDream8/revanced-creator?color=red&style=flat-square">
-  <img alt="GitHub Repo stars" src="https://img.shields.io/github/stars/XDream8/revanced-creator?style=flat-square">
-  <img alt="GitHub forks" src="https://img.shields.io/github/forks/XDream8/revanced-creator?style=flat-square">
-</p>
+Builds patched YouTube, YouTube Music and Google Photos apks with the
+[Morphe CLI](https://github.com/MorpheApp/morphe-desktop) and Morphe patch bundles,
+on GitHub Actions or by hand.
 
-**What does this do?**
+**What does `patch.sh` do?**
 
-1. downloading the latest [revanced-cli](https://github.com/revanced/revanced-cli), [revanced-patches](https://github.com/revanced/revanced-patches) and [revanced-integrations](https://github.com/revanced/revanced-integrations).
-2. downloading the latest supported app
-3. creating revanced app according to [revanced-documentation](https://github.com/revanced/revanced-documentation)
+1. downloads the latest Morphe CLI (`morphe-desktop-*-all.jar`) and patches bundle (`.mpp`)
+2. asks the bundle which app versions it supports (`list-versions`)
+3. downloads the newest supported stock apk from this repo's releases
+   (release tag = app name, asset `<App>-<version>.apk` or `.apkm`) and refuses
+   unsupported versions unless `force=1`
+4. checks that every patch named in `-e`/`-d` exists, then patches and signs the apk:
+   `morphe-<app>-<version>.apk`
 
+Which patches are enabled or disabled, and how they map to the old ReVanced ones,
+is described in [PATCHES.md](PATCHES.md).
 
 ## deps
 
-- sh(dash or bash)
-- curl is used for fetching release numbers, aria2, axel, curl or wget is used for downloading needed files
-- awk
-- java(17)
-- ripgrep or grep
-- find(**optional**)
+- bash, curl, jq
+- java 21 or newer
 
 ## usage
 
 ```sh
-$ mkdir -p revanced
-$ cd revanced
-$ sh -c "$(curl https://raw.githubusercontent.com/USER/REPO/main/patch.sh)"
+git clone https://github.com/USER/REPO
+cd REPO
+./patch.sh                                 # youtube
+what_to_patch=youtube-music ./patch.sh
+what_to_patch=google-photos ./patch.sh
 ```
 
-- or
+### options (environment variables)
+
+| variable | default | meaning |
+|---|---|---|
+| `what_to_patch` | `youtube` | `youtube`, `youtube-music`, `google-photos`, `reddit` or `custom` |
+| `apk_version` | newest supported + uploaded | stock version to patch |
+| `apk_filename` | | local stock apk/apkm/xapk/apks; needed for `custom`, skips the download otherwise |
+| `apk_repo` | `$GITHUB_REPOSITORY` or `SubhashBose/revanced-creator` | repo whose releases hold the stock apks |
+| `patches_repo` | `MorpheApp/morphe-patches` (`RookieEnough/De-Vanced` for photos) | GitHub repo of the `.mpp` bundle, or a local `.mpp` file |
+| `patches_tag`, `cli_tag` | latest release | pin a patches / CLI release tag, e.g. `v2.5.0` |
+| `force` | `0` | `1` = patch a version the bundle does not support |
+| `output_apk` | `morphe-<app>-<version>.apk` | output file |
+| `additional_args` | | extra `morphe patch` arguments |
+| `GITHUB_TOKEN` | | avoids GitHub API rate limits |
+| `MORPHE_DATA_DIR` | `./morphe-data` | Morphe's data folder (default keystore, temp files) |
+
+#### examples
 
 ```sh
-$ git clone https://github.com/USER/REPO
-$ cd revanced-creator
-$ ./patch.sh
+# a local apk of any app
+what_to_patch=custom apk_filename=reddit.apkm ./patch.sh
+
+# disable / enable patches and set patch options
+additional_args="-d 'Downloads' -e 'Custom branding' -OcustomName='YouTube Premium'" ./patch.sh
+
+# sign with your own keystore (Morphe defaults: alias "Morphe", password "Morphe")
+additional_args="--keystore=my.keystore --keystore-entry-alias=alias --keystore-entry-password=secret" ./patch.sh
+
+# list patches and supported versions (after a first run downloaded the files)
+java -jar morphe-desktop-*-all.jar list-patches --patches MorpheApp_morphe-patches-*.mpp -f com.google.android.youtube --with-options
 ```
 
-### options
+## GitHub Actions
 
-#### using custom apk
+- **CI** (`ci.yml`): builds youtube, youtube-black, youtube-music and google-photos
+  and downloads [MicroG-RE](https://github.com/MorpheApp/MicroG-RE).
+  Secret `REVANCED_CREATOR_KEYSTORE` = base64 of the signing keystore (alias `alias`,
+  password `ReVanced`).
+- **Push release / Push release pages**: publish the CI artifacts.
+- **Get latest patches release version** (`check.yml`): records the latest bundle
+  versions in `release-versions/patches-latest.md`.
 
-here is how to patch user downloaded reddit apk\
-(!) if apk_filename is not set, script uses find to select an apk from the directory you are in randomly(if there is only one apk in the directory you are in it is fine)\
-(?) output_apk is optional
-
-```sh
-$ export what_to_patch="custom"
-$ export apk_filename=reddit.apk
-$ export output_apk=revanced-reddit.apk
-$ ./patch.sh
-```
-
-#### additional_args
-
-we include `enable-wide-searchbar` and `swipe-controls` patch and exclude `hide-shorts-button` here
-
-```sh
-$ export additional_args="-i enable-wide-searchbar -i swipe-controls -e hide-shorts-button"
-$ ./patch.sh
-```
-
-#### what_to_patch(youtube, youtube-music, reddit or twitter)
-
-```sh
-$ export what_to_patch="youtube-music"
-$ ./patch.sh
-```
-
-#### output_apk
-
-you can set output apk name with this
-
-```sh
-$ export output_apk="ReReddit.apk"
-$ ./patch.sh
-```
-
-#### apk_version(defaults to latest)
-
-**To see versions available see the releases section**
-
-```sh
-$ export apk_version=17.27.39
-$ ./patch.sh
-```
-
-#### root(defaults to 0)
-
-```sh
-$ export root=0
-$ ./patch.sh
-```
-
-#### downloader
-
-aria2, axel, curl, wget; they are detected in this order and the first detected is used
-
-```sh
-$ export downloader="axel -n 16"
-$ ./patch.sh
-```
-
-#### or you can use all these options together
-
-```sh
-$ export root=0
-$ export additional_args="-i enable-wide-searchbar -i swipe-controls -e hide-shorts-button"
-$ export what_to_patch="youtube"
-$ export apk_version=17.27.39
-$ ./patch.sh
-```
-
+When the bundle moves to a new app version, upload the stock apk
+(`YouTube-<version>.apk`, `YouTube-Music-<version>.apk`, `Google-Photos-<version>.apk`,
+or `.apkm`) to the release tagged `youtube`, `youtube-music` or `google-photos`.
+The CI log lists the supported versions when none is uploaded.

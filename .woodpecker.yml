@@ -3,20 +3,20 @@ pipeline:
     group: build
     image: alpine:latest
     commands:
-      - apk add curl ripgrep axel openjdk17-jdk
-      - sh patch.sh
+      - apk add bash curl jq openjdk21-jre-headless
+      - bash patch.sh
   publish:
     image: woodpeckerci/plugin-gitea-release
     settings:
       base_url: https://codeberg.org
       files:
-        - "revanced-*-non-root.apk"
+        - "morphe-*.apk"
       file-exists: overwrite
       api_key:
         from_secret: CODEBERG_ACCESS_TOKEN
       target: main
       title: apks
-      note: "These are revanced-apk's built with this script"
+      note: "These are Morphe apks built with this script"
       skip_verify: true
     when:
       event: tag
@@ -25,8 +25,5 @@ matrix:
   what_to_patch:
     - youtube
     - youtube-music
+    - google-photos
     - reddit
-    - twitch
-    - twitter
-    - spotify
-    - tiktok

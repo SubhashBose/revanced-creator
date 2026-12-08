@@ -1,359 +1,211 @@
-#!/bin/bash
-# shellcheck disable=2154
+#!/usr/bin/env bash
+#---------------------------------------------------------------#
+#  morphe-creator: patch apps with Morphe CLI + Morphe patches  #
+#---------------------------------------------------------------#
+#  deps: bash, curl, jq, java (21+)                             #
+#---------------------------------------------------------------#
+#
+# Settings (all optional, pass as environment variables):
+#
+#   what_to_patch     youtube (default) | youtube-music | google-photos | reddit | custom
+#   apk_version       stock app version to patch. Default: the newest version that is both
+#                     supported by the patches and uploaded to the stock APK release.
+#   apk_filename      local stock APK (.apk/.apkm/.xapk/.apks). Required for "custom";
+#                     for other apps it skips the download and the version lookup.
+#   apk_repo          GitHub repo whose releases hold the stock APKs, one release per app,
+#                     tagged with the app name (youtube, youtube-music, google-photos).
+#                     Default: $GITHUB_REPOSITORY or SubhashBose/revanced-creator
+#   patches_repo      GitHub repo with the .mpp patches bundle, or a local .mpp file.
+#                     Default: MorpheApp/morphe-patches (RookieEnough/De-Vanced for google-photos)
+#   patches_tag       release tag of patches_repo to use. Default: latest release
+#   cli_tag           release tag of MorpheApp/morphe-desktop to use. Default: latest release
+#   force             1 = patch even if apk_version is not supported by the patches
+#   output_apk        output file name. Default: morphe-<app>-<version>.apk
+#   additional_args   extra Morphe CLI "patch" arguments, e.g.
+#                     "-d 'Hide ads' -e 'Custom branding' -OcustomName='My app'"
+#   GITHUB_TOKEN      optional, avoids GitHub API rate limits
+#   MORPHE_DATA_DIR   Morphe data folder (keystore, temp files). Default: ./morphe-data
 
-#---------------------------#
-#     Made by XDream8       #
-#---------------------------#
-#           deps            #
-#---------------------------#
-# aria2, axel, curl or wget #
-#          awk              #
-#         java(17)          #
-#     grep or ripgrep       #
-#---------------------------#
+set -eo pipefail
 
 RED='\033[0;31m'
 YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
-CYAN='\033[0;36m'
 NC='\033[0m'
 
-out() {
-    # print a message
-    printf '%b\n' "$@"
+out() { printf '%b\n' "$*"; }
+die() { out "${RED}$*${NC}" >&2; exit 1; }
+
+need() { command -v "$1" >/dev/null || die "$1 is required, exiting!"; }
+
+gh_api() {
+    curl -fsSL --retry 3 \
+        -H 'Accept: application/vnd.github+json' \
+        ${GITHUB_TOKEN:+-H "Authorization: Bearer $GITHUB_TOKEN"} \
+        "https://api.github.com/$1"
 }
 
-notset() {
-    case $1 in '') return 0 ;; *) return 1 ;; esac
+download() { # <url> <file>
+    out "${BLUE}downloading $2${NC}"
+    local progress=-sS
+    [ -t 2 ] && progress=--progress-bar
+    curl -fL --retry 3 "$progress" -o "$2.part" "$1" && mv "$2.part" "$2"
 }
 
-equals() {
-    case $1 in "$2") return 0 ;; *) return 1 ;; esac
-}
-
-check_dep() {
-    if ! command -v "$1" >/dev/null; then
-	[ "$2" ] && out "${RED}$2${NC}"
-	return 1
-    else
-	return 0
-    fi
-}
-
-checkadb() {
-    if [ ! "$(pidof adb)" ]; then
-	if [ "$(command -v rdo)" ]; then
-	    sudo=rdo
-	elif [ "$(command -v doas)" ]; then
-	    sudo=doas
-	elif [ "$(command -v sudo)" ]; then
-	    sudo=sudo
-	else
-	    sudo=
-	fi
-
-	out "${YELLOW}starting adb server${NC}"
-	$sudo adb start-server || {
-	    out "${RED}starting adb server failed, exiting!${NC}"
-	    exit 1
-	}
-    fi
-
-    device_id=$(adb devices | awk 'FNR == 2 {print $1}')
-    if [ "$device_id" = "" ]; then
-	out "${RED}your phone is not connected to pc, exiting!${NC}"
-	exit 1
-    else
-	out "${YELLOW}adb device_id=$device_id${NC}"
-    fi
-}
-
-checkyt() {
-    # shellcheck disable=2143
-    if [ ! "$(adb shell cmd package list packages | $grep -o 'com.google.android.youtube')" ]; then
-	out "${RED}root variant: install $what_to_patch v${apk_version} on your device to mount w/ integrations, exiting!${NC}"
-	exit 1
-    fi
-}
-
-get_version_info() {
-    ## revanced cli
-    resp=$(curl -sL "https://github.com/ReVanced/revanced-$1/releases/latest")
-    ver=$(printf '%s' "$resp" | $grep -oe "tag/v[0-9].*[0-9]" | sort -n | awk -F'/' 'NR==1 {print $NF}')
-    ver=${ver#v}
-    printf '%s\n' "$ver" >"cache/tmp.revanced_$1"
-}
-
-get_and_print_versions() {
-    ## getting versions information
-    out "${BLUE}getting latest versions info${NC}"
-    for i in cli patches integrations; do
-	get_version_info "$i" &
-	if [ "$i" = "integrations" ] && [ "$integrations" = "enabled" ]; then
-	    get_version_info "$i" &
-	fi
+# Morphe silently ignores unknown patch names in -e/-d, so check them here:
+# a renamed patch would otherwise quietly stay enabled (or disabled).
+check_patch_names() {
+    local names arg next="" bad=()
+    names=$(morphe list-patches --patches "$patches_file" ${package:+-f "$package"} 2>&1 |
+        sed -n 's/^Name: //p')
+    for arg in "${extra_args[@]}"; do
+        if [ -n "$next" ]; then
+            next=""
+            grep -qxF -- "$arg" <<<"$names" || bad+=("$arg")
+            continue
+        fi
+        case "$arg" in
+            -e | -d | --enable | --disable) next=1 ;;
+            --enable=* | --disable=*) grep -qxF -- "${arg#*=}" <<<"$names" || bad+=("${arg#*=}") ;;
+        esac
     done
-
-    ## wait for getting versions to get finished
-    wait
-
-    for i in cli patches integrations; do
-	export "revanced_${i}_version=$(cat cache/tmp.revanced_$i)"
-    done
-
-    ## print info
-    out "${YELLOW}revanced_cli_version : $revanced_cli_version${NC}"
-    out "${YELLOW}revanced_patches_version : $revanced_patches_version${NC}"
-    if [ "$integrations" = "enabled" ]; then
-	out "${YELLOW}revanced_integrations_version : $revanced_integrations_version${NC}"
+    if [ "${#bad[@]}" -gt 0 ]; then
+        out "${RED}these patches are not in $patches_repo $patches_tag:${NC}"
+        printf '  %s\n' "${bad[@]}" >&2
+        die "fix the -e/-d names in additional_args (see: java -jar $cli_file list-patches --patches $patches_file -f $package), exiting!"
     fi
 }
 
-remove_old() {
-    if check_dep "find"; then
-	find . -maxdepth 1 -type f -name "revanced-*.jar" ! \( -name "*.keystore" -or -name "$cli_filename" -or -name "$patches_filename" -or -name "$integrations_filename" -or -name "$apk_filename" \) -delete && out "${BLUE}removed old files${NC}"
-    fi
+# release_asset <repo> <tag|""> <jq regex>  ->  prints "<tag> <asset name> <download url>"
+release_asset() {
+    local path="releases/latest"
+    [ -n "$2" ] && path="releases/tags/$2"
+    gh_api "repos/$1/$path" | jq -r --arg re "$3" \
+        '. as $r | [.assets[] | select(.name | test($re))][0] | select(. != null) | "\($r.tag_name) \(.name) \(.browser_download_url)"'
 }
 
-download_needed() {
-    # number
-    n=0
-
-    out "${BLUE}Downloading needed files${NC}"
-    for i in \
-	$cli_link \
-	    $patches_link \
-	    $integrations_link \
-	    $aapt2_link \
-	    $apk_link; do
-	n=$((n + 1))
-	out "${CYAN}$n) ${YELLOW}downloading $i${NC}"
-	$downloader "$i" &
-    done
-    wait
-}
-
-patch() {
-    out "${BLUE}patching process started(${RED}$root_text${BLUE})${NC}"
-    out "${BLUE}it may take a while please be patient${NC}"
-    base_cmd="java -jar $cli_filename patch $apk_filename \
-		-o $output_apk \
-		-p $patches_filename"
-    # shellcheck disable=2086
-    if ! notset "$additional_args"; then
-	# with $additional_args
- 	eval additional_args=($additional_args)
-	$base_cmd \
-	    "${additional_args[@]}"
-    elif notset "$additional_args"; then
-	# without $additional_args
-	$base_cmd
-    fi
-}
-
-addarg() {
-    if notset "$additional_args"; then
-	additional_args="$*"
-    else
-	additional_args="$additional_args $*"
-    fi
-}
+morphe() { java -jar "$cli_file" "$@"; }
 
 main() {
+    : "${what_to_patch:=youtube}"
+    : "${apk_repo:=${GITHUB_REPOSITORY:-SubhashBose/revanced-creator}}"
+    : "${force:=0}"
+    : "${MORPHE_DATA_DIR:=$PWD/morphe-data}"
+    export MORPHE_DATA_DIR
 
-    ## defaults
-    : "${what_to_patch=youtube}"
-    : "${root=0}"
-    : "${additional_args=}"
+    need curl
+    need jq
+    need java
+    java_major=$(java -version 2>&1 | awk -F'"' '/version/ {split($2, v, "."); print (v[1] == 1 ? v[2] : v[1]); exit}')
+    [ "${java_major:-0}" -ge 21 ] || die "java 21 or newer is required, found ${java_major:-none}, exiting!"
+    out "${YELLOW}java version $java_major found${NC}"
 
-    [ ! -d "cache" ] && mkdir -p cache
-
-    ## grep
-    if notset "$grep" && check_dep "rg"; then
-	grep="rg"
-    elif notset "$grep"; then
-	grep="grep"
-    fi
-
-    ## downloader
-    if notset "$downloader" && check_dep "aria2c"; then
-	downloader="aria2c -x 16 -s 1"
-    elif notset "$downloader" && check_dep "axel"; then
-	downloader="axel -n 16"
-    elif notset "$downloader" && check_dep "curl"; then
-	downloader="curl -qLJO"
-    elif notset "$downloader" && check_dep "wget"; then
-	downloader="wget"
-    fi
-
-    ## dependecy checks
-    check_dep "curl" "curl is required, exiting!"
-    equals "$downloader" "curl*" || check_dep "${downloader%% -*}" "${downloader%% -*} is missing, exiting!"
-    equals "$root" "1" && check_dep "adb" "adb is required for root variant, exiting!"
-    check_dep "java" "java 17 is required, exiting!"
-    check_dep "awk" "awk is required, exiting!"
-    check_dep "${grep%% -*}" "${grep%% -*} is required, exiting!"
-
-    ## java version check
-    JAVA_VERSION="$(java -version 2>&1 | $grep -o "version \".*\"" | awk 'match($0, /([0-9]+)/) {print substr($0, RSTART, RLENGTH)}')"
-    if [ "$JAVA_VERSION" -lt "17" ]; then
-	out "${RED}java 17 is required but you have version $JAVA_VERSION, exiting!${NC}"
-	exit 1
-    else
-	out "${YELLOW}java version $JAVA_VERSION found${NC}"
-    fi
-
-    ## check $root
-    if [ "$root" -eq 0 ]; then
-	root_text="non-root"
-    else
-	root_text="root"
-	out "${RED}please be sure that your phone is connected to your pc, waiting 5 seconds${NC}"
-	sleep 5s
-	checkadb
-	addarg "-d $device_id \
-	  -e 'Vanced MicroG support' \
-	  --mount"
-    fi
-
-    # termux support
-    if command -v termux-setup-storage >/dev/null; then
-	## check arch
-	case "$(uname -m)" in
-	    aarch64)
-		aapt2_filename="termux-arm64-v8a-aapt2"
-		;;
-	    *)
-		out "that architecture is not supported by revanced-creator at the moment, please create a issue${NC}"
-		exit 1
-		;;
-	esac
-
-	addarg "--custom-aapt2-binary=./$aapt2_filename"
-	[ ! -f "$aapt2_filename" ] && aapt2_link="https://github.com/SubhashBose/revanced-creator/releases/download/other/$aapt2_filename"
-    fi
-
-    ## get stock apk_version
-    if [ ! "$what_to_patch" = "custom" ]; then
-	notset "$apk_version" && apk_version=$(curl -sL -H 'User-Agent: revanced-creator' "https://api.github.com/repos/SubhashBose/revanced-creator/releases" | sed 's/"name":"/\n/g; s/.apk",/\n/g' | $grep -ioe "^$what_to_patch-[0-9].*[0-9]" | $grep -oe "[0-9].*[0-9]" | awk 'END{print}')
-	notset "$apk_version" && {
-	    out "${RED}getting $what_to_patch apk version failed, exiting!${NC}"
-	    exit 1
-	}
-	out "${YELLOW}$what_to_patch version to be patched : $apk_version${NC}"
-    fi
-
-    ## what should we patch
     case "$what_to_patch" in
-	youtube)
-	    apk_filename=YouTube-$apk_version.apk
-	    integrations="disable"
-	    addarg "-d 'Enable debugging'"
-	    ;;
-	youtube-music)
-	    apk_filename=YouTube-Music-$apk_version.apk
-	    integrations="disable"
-	    ;;
-	google-photos)
-	    apk_filename=Google-Photos-$apk_version.apk
-	    integrations="disable"
-	    ;;
-	twitch)
-	    apk_filename=Twitch-$apk_version.apk
-	    integrations="disable"
-	    addarg "-e 'Debug mode'"
-	    ;;
-	twitter)
-	    apk_filename=Twitter-$apk_version.apk
-	    integrations="disable"
-	    ;;
-	reddit)
-	    apk_filename=Reddit-$apk_version.apk
-	    ;;
-	tiktok)
-	    apk_filename=TikTok-$apk_version.apk
-	    integrations="disable"
-	    ;;
-	spotify)
-	    apk_filename=Spotify-$apk_version.apk
-	    ;;
-	custom)
-	    if notset "$apk_filename" && check_dep "find"; then
-		apk_filename=$(find . -maxdepth 1 -type f -iname "*.apk" -not -iname "app-release-unsigned.apk" -or -not -iname "revanced-*.apk" -or -not -iname "*.keystore" | sort -r | awk -F'/' 'NR==1 {print $2}')
-	    elif [ -z "$apk_filename" ] && ! check_dep "find"; then
-		out "${RED}please specify an apk file using 'apk_filename' arg${NC}"
-		exit 1
-	    else
-		[ -z "$apk_filename" ] && {
-		    out "${RED}please specify an apk file using 'apk_filename' arg${NC}"
-		    exit 1
-		}
-	    fi
-	    if [ ! -f "$apk_filename" ]; then
-		out "${RED}apk file does not exist, please specify an existing apk file using 'apk_filename' arg${NC}"
-		exit 1
-	    fi
-	    [ -z "$output_apk" ] && output_apk=revanced-$apk_filename
-	    out "${YELLOW}custom apk : $apk_filename${NC}"
-	    ;;
-	*)
-	    out "that is not supported by revanced-creator${NC}"
-	    exit 1
-	    ;;
+        youtube)       package=com.google.android.youtube;            apk_prefix=YouTube ;;
+        youtube-music) package=com.google.android.apps.youtube.music; apk_prefix=YouTube-Music ;;
+        google-photos) package=com.google.android.apps.photos;        apk_prefix=Google-Photos
+                       : "${patches_repo:=RookieEnough/De-Vanced}" ;;
+        reddit)        package=com.reddit.frontpage;                  apk_prefix=Reddit ;;
+        custom)        package= ;;
+        *)             die "'$what_to_patch' is not supported, exiting!" ;;
     esac
+    : "${patches_repo:=MorpheApp/morphe-patches}"
 
-    ## get and print versions
-    get_and_print_versions
+    ## Morphe CLI
+    read -r cli_tag cli_name cli_url < <(release_asset MorpheApp/morphe-desktop "$cli_tag" '-all\.jar$') ||
+        die "getting Morphe CLI release info failed, exiting!"
+    [ -n "$cli_url" ] || die "no Morphe CLI jar found in MorpheApp/morphe-desktop ${cli_tag:-latest}, exiting!"
+    cli_file=$cli_name
+    [ -f "$cli_file" ] || download "$cli_url" "$cli_file"
 
-    ## set filenames
-    cli_filename=revanced-cli-$revanced_cli_version-all.jar
-    patches_filename=patches-$revanced_patches_version.rvp
-    integrations_filename=revanced-integrations-$revanced_integrations_version.apk
-
-    ## add integrations arg
-    if [ "$integrations" = "enabled" ]; then
-	addarg "-m $integrations_filename"
+    ## patches bundle
+    if [ -f "$patches_repo" ]; then
+        patches_file=$patches_repo
+        patches_tag=local
+    else
+        read -r patches_tag patches_name patches_url < <(release_asset "$patches_repo" "$patches_tag" '\.mpp$') ||
+            die "getting patches release info from $patches_repo failed, exiting!"
+        [ -n "$patches_url" ] || die "no .mpp file found in $patches_repo ${patches_tag:-latest}, exiting!"
+        patches_file="${patches_repo//\//_}-${patches_tag}.mpp"
+        [ -f "$patches_file" ] || download "$patches_url" "$patches_file"
     fi
 
-    ## set output apk name
-    notset "$output_apk" && {
-	output_apk=revanced-${what_to_patch#*-}-$apk_version-$root_text.apk
-    }
+    out "${YELLOW}morphe cli     : $cli_tag ($cli_file)${NC}"
+    out "${YELLOW}patches        : $patches_repo $patches_tag ($patches_file)${NC}"
 
-    ## link to download $what_to_patch
-    [ ! -f "$apk_filename" ] && apk_link=https://github.com/SubhashBose/revanced-creator/releases/download/$what_to_patch/$apk_filename
+    ## stock apk
+    if [ "$what_to_patch" = custom ] || { [ -n "$apk_filename" ] && [ -f "$apk_filename" ]; }; then
+        [ -n "$apk_filename" ] || die "please set apk_filename to the apk to patch, exiting!"
+        [ -f "$apk_filename" ] || die "$apk_filename does not exist, exiting!"
+        [ -n "$apk_version" ] || apk_version=$(basename "$apk_filename" | grep -oE '[0-9]+(\.[0-9]+)+' | head -1)
+        [ -n "$apk_version" ] || apk_version=custom
+        out "${YELLOW}local apk      : $apk_filename${NC}"
+    else
+        # versions the patches support, best first
+        supported=()
+        while read -r v; do supported+=("$v"); done < <(
+            morphe list-versions --patches "$patches_file" -f "$package" 2>&1 | awk '/^\t[0-9]/ {print $1}')
+        [ "${#supported[@]}" -gt 0 ] || die "the patches support no version of $package, exiting!"
+        out "${YELLOW}supported      : ${supported[*]}${NC}"
 
-    ## remove old files with find
-    remove_old
+        # stock apks uploaded to $apk_repo, release tag = $what_to_patch
+        assets=$(gh_api "repos/$apk_repo/releases/tags/$what_to_patch" |
+            jq -r '.assets[] | "\(.name) \(.browser_download_url)"') ||
+            die "getting stock apks from $apk_repo release '$what_to_patch' failed, exiting!"
+        asset_for() { # <version> -> "<name> <url>"
+            awk -v p="$apk_prefix-$1." '
+                index($1, p) == 1 && $1 ~ /\.(apk|apkm|xapk|apks)$/ { print; exit }' <<<"$assets"
+        }
+        available=$(awk -v p="$apk_prefix-" 'index($1, p) == 1 && $1 ~ /\.(apk|apkm|xapk|apks)$/ {
+                n = substr($1, length(p) + 1); sub(/\.[a-z]+$/, "", n); print n }' <<<"$assets" | sort -uV)
 
-    [ ! -f "$cli_filename" ] && cli_link=https://github.com/revanced/revanced-cli/releases/download/v$revanced_cli_version/$cli_filename
-    [ ! -f "$patches_filename" ] && patches_link=https://github.com/revanced/revanced-patches/releases/download/v$revanced_patches_version/$patches_filename
-    if [ "$integrations" = "enabled" ]; then
-	[ ! -f "$integrations_filename" ] && integrations_link=https://github.com/revanced/revanced-integrations/releases/download/v$revanced_integrations_version/$integrations_filename
+        if [ -z "$apk_version" ]; then
+            for v in "${supported[@]}"; do
+                [ -n "$(asset_for "$v")" ] && { apk_version=$v; break; }
+            done
+            if [ -z "$apk_version" ]; then
+                out "${RED}none of the supported $what_to_patch versions is uploaded to https://github.com/$apk_repo/releases/tag/$what_to_patch${NC}"
+                out "${RED}  supported : ${supported[*]}${NC}"
+                out "${RED}  uploaded  : $(echo $available)${NC}"
+                out "${RED}upload $apk_prefix-${supported[0]}.apk (or .apkm) there, or run with force=1 to patch the newest uploaded one${NC}"
+                [ "$force" = 1 ] || exit 1
+                apk_version=$(tail -n1 <<<"$available")
+                [ -n "$apk_version" ] || die "no $what_to_patch apk uploaded at all, exiting!"
+            fi
+        fi
+
+        if ! printf '%s\n' "${supported[@]}" | grep -qxF "$apk_version"; then
+            [ "$force" = 1 ] || die "$what_to_patch $apk_version is not supported by $patches_repo $patches_tag (supported: ${supported[*]}); set force=1 to patch anyway, exiting!"
+            out "${RED}$what_to_patch $apk_version is not supported by the patches, patching anyway (force=1)${NC}"
+            force_args=(--force)
+        fi
+
+        read -r apk_name apk_url < <(asset_for "$apk_version") ||
+            die "$apk_prefix-$apk_version is not uploaded to $apk_repo release '$what_to_patch', exiting!"
+        apk_filename=$apk_name
+        [ -f "$apk_filename" ] || download "$apk_url" "$apk_filename"
     fi
+    out "${YELLOW}$what_to_patch version to be patched : $apk_version${NC}"
 
-    download_needed
+    : "${output_apk:=morphe-${what_to_patch}-${apk_version}.apk}"
 
-    for tmp_file in "cache/tmp.revanced_"*; do
-	rm -rf "$tmp_file"
-    done
+    # additional_args is a shell-quoted string, e.g. "-d 'Hide ads' -OcustomName='YouTube Premium'"
+    eval "extra_args=($additional_args)"
+    check_patch_names
 
-    if [ "$root" -eq 1 ]; then
-	out "${BLUE}root variant: installing stock youtube-$apk_version first${NC}"
-	adb install -r "$apk_filename" || {
-	    out "${RED}install failed, exiting!${NC}"
-	    exit 1
-	}
-	checkyt
-	fi
+    out "${BLUE}patching started, it may take a while please be patient${NC}"
+    # -e/-d/-O apply to the bundle given before them, so they go after -p
+    morphe patch \
+        --patches "$patches_file" \
+        "${force_args[@]}" \
+        "${extra_args[@]}" \
+        --out "$output_apk" \
+        "$apk_filename"
 
-	if [ -f "$aapt2_filename" ]; then
-		chmod +x "$aapt2_filename"
-	fi
-
-	patch
+    [ -f "$output_apk" ] || die "patching failed, $output_apk was not created!"
+    out "${BLUE}done: $output_apk${NC}"
 }
 
-main
+main "$@"
 
 # vim: set sw=4 sts=4 ft=sh:

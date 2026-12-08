@@ -17,7 +17,7 @@ jobs:
       - name: Create tag
         id: create_tag
         run: |
-          rm -rf ./revanced-youtube
+          rm -rf ./morphe-youtube
           mv -f ./*/*.apk .
           ls -l
           tag=$(date +%Y-%m-%d_%H%M%S)
