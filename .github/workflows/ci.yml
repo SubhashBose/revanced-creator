@@ -38,6 +38,7 @@ jobs:
             args: "-e 'Theme' -OdarkThemeColor='@android:color/black'"
           - name: music
             app: youtube-music
+            out: yt-music  # apk file name morphe-yt-music-<version>.apk
             args: "-e 'Custom branding' -OcustomName='YT Music Premium'"
           - name: photos
             app: google-photos
@@ -71,6 +72,7 @@ jobs:
         env:
           what_to_patch: ${{ matrix.app }}
           app_name: ${{ matrix.app_name }}
+          output_name: ${{ matrix.out || matrix.app }}
           GITHUB_TOKEN: ${{ github.token }}
           MATRIX_ARGS: ${{ matrix.args }}
         run: |
@@ -95,7 +97,7 @@ jobs:
         run: |
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)apksigner"
           expected=$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ': ' | tr 'A-F' 'a-f')
-          for apk in morphe-${{ matrix.app }}-*.apk; do
+          for apk in morphe-${{ matrix.out || matrix.app }}-*.apk; do
             "$apksigner" verify --print-certs "$apk" | tee cert.txt
             sha=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' cert.txt)
             echo "**$apk** signing certificate SHA-256: \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
@@ -108,7 +110,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: morphe-${{ matrix.name }}
-          path: morphe-${{ matrix.app }}-*.apk
+          path: morphe-${{ matrix.out || matrix.app }}-*.apk
           if-no-files-found: error
 
   gmscore:

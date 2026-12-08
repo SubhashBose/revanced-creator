@@ -43,7 +43,8 @@ what_to_patch=google-photos ./patch.sh
 | `patches_repo` | `MorpheApp/morphe-patches` (`RookieEnough/De-Vanced` for photos) | GitHub repo of the `.mpp` bundle, or a local `.mpp` file |
 | `patches_tag`, `cli_tag` | latest release | pin a patches / CLI release tag, e.g. `v2.5.0` |
 | `force` | `0` | `1` = patch a version the bundle does not support |
-| `output_apk` | `morphe-<app>-<version>.apk` | output file |
+| `output_name` | `<app>` | name in the output file `morphe-<name>-<version>.apk`, e.g. `yt-music` |
+| `output_apk` | `morphe-<output_name>-<version>.apk` | output file (whole name) |
 | `additional_args` | | extra `morphe patch` arguments |
 | `app_name` | | launcher name via our **Custom app name** patch (for apps without **Custom branding**, e.g. photos; needs a JDK) |
 | `defaults_file` | `default-settings/<app>.txt` if it exists | in-app setting defaults, see below; `none` = off |

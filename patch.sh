@@ -20,7 +20,9 @@
 #   patches_tag       release tag of patches_repo to use. Default: latest release
 #   cli_tag           release tag of MorpheApp/morphe-desktop to use. Default: latest release
 #   force             1 = patch even if apk_version is not supported by the patches
-#   output_apk        output file name. Default: morphe-<app>-<version>.apk
+#   output_name       the <name> in the output file name morphe-<name>-<version>.apk
+#                     Default: what_to_patch
+#   output_apk        output file name. Default: morphe-<output_name>-<version>.apk
 #   additional_args   extra Morphe CLI "patch" arguments, e.g.
 #                     "-d 'Hide ads' -e 'Custom branding' -OcustomName='My app'"
 #   defaults_file     in-app setting defaults (key = value per line), applied by the
@@ -193,7 +195,7 @@ main() {
     fi
     out "${YELLOW}$what_to_patch version to be patched : $apk_version${NC}"
 
-    : "${output_apk:=morphe-${what_to_patch}-${apk_version}.apk}"
+    : "${output_apk:=morphe-${output_name:-$what_to_patch}-${apk_version}.apk}"
 
     # additional_args is a shell-quoted string, e.g. "-d 'Hide ads' -OcustomName='YouTube Premium'"
     eval "extra_args=($additional_args)"
