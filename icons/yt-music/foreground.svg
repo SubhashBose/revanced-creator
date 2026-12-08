@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108">
+  <g fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round">
+    <!-- ring, open at the upper right -->
+    <path d="M75.75,43.86 A24,24 0 1,1 64.14,32.25"/>
+  </g>
+  <circle cx="70.97" cy="37.03" r="2.8" fill="#FFFFFF"/>
+  <!-- rounded play button -->
+  <path d="M48.5,43 L48.5,65 L67,54 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round"/>
+</svg>

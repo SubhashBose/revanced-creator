@@ -20,3 +20,14 @@ morphe_swipe_lowest_value_enable_auto_brightness = true
 
 # Appearance > Glass menus > Enable glass menus
 morphe_glass_menus = true
+
+# SponsorBlock > segment categories. These are text settings, so the value must be one of
+# (exactly): skip, skip-once, manual-skip, seekbar-only, ignore
+#   skip = Skip automatically, skip-once = Skip automatically once,
+#   manual-skip = Show a skip button, seekbar-only = Show in seek bar, ignore = Disable
+# Sponsor
+morphe_sb_sponsor = manual-skip
+# Preview/Recap
+morphe_sb_preview = manual-skip
+# Filler Tangent/Jokes
+morphe_sb_filler = manual-skip

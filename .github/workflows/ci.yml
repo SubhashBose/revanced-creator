@@ -39,7 +39,7 @@ jobs:
           - name: music
             app: youtube-music
             out: yt-music  # apk file name morphe-yt-music-<version>.apk
-            args: "-e 'Custom branding' -OcustomName='YT Music Premium'"
+            args: "-e 'Custom branding' -OcustomName='YT Music Premium' -OcustomIcon='./YTMusic-IconSet'"
           - name: photos
             app: google-photos
             args: ""
@@ -68,6 +68,13 @@ jobs:
           for f in YouTube-IconSet/mipmap-*/revanced_adaptive_*_custom.png; do
             cp "$f" "${f/revanced_adaptive_/morphe_adaptive_}"
           done
+      - name: Get YouTube Music icon set
+        if: matrix.app == 'youtube-music'
+        run: |
+          # built by icons/yt-music/build.sh, uploaded to the 'resources' release
+          curl -fsSLO 'https://github.com/SubhashBose/revanced-creator/releases/download/resources/YTMusic-IconSet.zip' ||
+            { echo "::error::upload YTMusic-IconSet.zip (icons/yt-music/build.sh) to the 'resources' release"; exit 1; }
+          unzip -q YTMusic-IconSet.zip
       - name: Build ${{ matrix.name }}
         env:
           what_to_patch: ${{ matrix.app }}

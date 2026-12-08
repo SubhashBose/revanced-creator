@@ -97,6 +97,6 @@ app keeps your value. Use `defaults_file=path/to/file.txt` for another file, or
   versions in `release-versions/patches-latest.md`.
 
 When the bundle moves to a new app version, upload the stock apk
-(`YouTube-<version>.apk`, `YouTube-Music-<version>.apk`, `Google-Photos-<version>.apk`,
+(`YouTube-<version>.apk`, `YT-Music-<version>.apk`, `Google-Photos-<version>.apk`,
 or `.apkm`) to the release tagged `youtube`, `youtube-music` or `google-photos`.
 The CI log lists the supported versions when none is uploaded.
