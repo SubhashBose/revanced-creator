@@ -38,10 +38,12 @@ jobs:
             args: "-e 'Theme' -OdarkThemeColor='@android:color/black'"
           - name: music
             app: youtube-music
-            args: ""
+            args: "-e 'Custom branding' -OcustomName='YT Music Premium'"
           - name: photos
             app: google-photos
             args: ""
+            # De-Vanced has no branding patch: named by custom-patches "Custom app name"
+            app_name: Photos Premium
     steps:
       - uses: actions/checkout@v4
       - name: Install Java
@@ -68,6 +70,7 @@ jobs:
       - name: Build ${{ matrix.name }}
         env:
           what_to_patch: ${{ matrix.app }}
+          app_name: ${{ matrix.app_name }}
           GITHUB_TOKEN: ${{ github.token }}
           MATRIX_ARGS: ${{ matrix.args }}
         run: |
@@ -75,11 +78,32 @@ jobs:
           if [ "$what_to_patch" = youtube ]; then
             additional_args="$YT_DISABLED $YT_BRANDING $additional_args"
           fi
+          # Morphe aborts if this keystore cannot be opened (wrong alias/password/format),
+          # so a successful build with it means the apk is signed with it.
           if [ -f revanced-creator.keystore ]; then
+            echo "Signing with the keystore from the REVANCED_CREATOR_KEYSTORE secret"
             additional_args="--keystore=revanced-creator.keystore --keystore-entry-alias=alias --keystore-entry-password=ReVanced $additional_args"
+          else
+            echo "::warning::REVANCED_CREATOR_KEYSTORE secret is not set: ${{ matrix.name }} is signed with a new random key and cannot update earlier installs"
           fi
           export additional_args
           bash patch.sh
+      - name: Show signing certificate
+        env:
+          # optional repository variable: the expected certificate SHA-256, fails the build on mismatch
+          EXPECTED_CERT_SHA256: ${{ vars.EXPECTED_CERT_SHA256 }}
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)apksigner"
+          expected=$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ': ' | tr 'A-F' 'a-f')
+          for apk in morphe-${{ matrix.app }}-*.apk; do
+            "$apksigner" verify --print-certs "$apk" | tee cert.txt
+            sha=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' cert.txt)
+            echo "**$apk** signing certificate SHA-256: \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
+            if [ -n "$expected" ] && [ "$sha" != "$expected" ]; then
+              echo "::error::$apk is signed with $sha, expected $expected"
+              exit 1
+            fi
+          done
       - name: Upload Build Artifact (${{ matrix.name }})
         uses: actions/upload-artifact@v4
         with:

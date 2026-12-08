@@ -2,7 +2,7 @@
 #---------------------------------------------------------------#
 #  morphe-creator: patch apps with Morphe CLI + Morphe patches  #
 #---------------------------------------------------------------#
-#  deps: bash, curl, jq, java (21+)                             #
+#  deps: bash, curl, jq, java (21+); javac for default settings #
 #---------------------------------------------------------------#
 #
 # Settings (all optional, pass as environment variables):
@@ -23,6 +23,12 @@
 #   output_apk        output file name. Default: morphe-<app>-<version>.apk
 #   additional_args   extra Morphe CLI "patch" arguments, e.g.
 #                     "-d 'Hide ads' -e 'Custom branding' -OcustomName='My app'"
+#   defaults_file     in-app setting defaults (key = value per line), applied by the
+#                     "Default settings" patch in custom-patches/ (needs a JDK to build it).
+#                     Default: default-settings/<what_to_patch>.txt next to this script, if
+#                     it exists. "none" turns it off.
+#   app_name          launcher name, set by the "Custom app name" patch in custom-patches/
+#                     (for apps whose bundle has no "Custom branding" patch, e.g. google-photos)
 #   GITHUB_TOKEN      optional, avoids GitHub API rate limits
 #   MORPHE_DATA_DIR   Morphe data folder (keystore, temp files). Default: ./morphe-data
 
@@ -193,12 +199,38 @@ main() {
     eval "extra_args=($additional_args)"
     check_patch_names
 
+    ## custom patches bundle (custom-patches/): "Default settings" and "Custom app name"
+    custom_args=()
+    script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)
+    if [ -z "$defaults_file" ] && [ -f "$script_dir/default-settings/$what_to_patch.txt" ]; then
+        defaults_file=$script_dir/default-settings/$what_to_patch.txt
+    fi
+    [ "$defaults_file" = none ] && defaults_file=
+    if [ -n "$defaults_file" ]; then
+        [ -f "$defaults_file" ] || die "defaults_file $defaults_file does not exist, exiting!"
+        out "${YELLOW}setting defaults : $defaults_file${NC}"
+        custom_args+=(-e "Default settings"
+            "-OdefaultsFile=$(cd "$(dirname "$defaults_file")" && pwd)/$(basename "$defaults_file")")
+    fi
+    if [ -n "$app_name" ]; then
+        out "${YELLOW}app name         : $app_name${NC}"
+        custom_args+=(-e "Custom app name" "-OappName=$app_name")
+    fi
+    if [ "${#custom_args[@]}" -gt 0 ]; then
+        [ -x "$script_dir/custom-patches/build.sh" ] ||
+            die "custom-patches/build.sh not found next to patch.sh, needed for defaults_file/app_name, exiting!"
+        "$script_dir/custom-patches/build.sh" "$cli_file" custom-patches.mpp >/dev/null ||
+            die "building custom-patches failed, exiting!"
+        custom_args=(--patches custom-patches.mpp "${custom_args[@]}")
+    fi
+
     out "${BLUE}patching started, it may take a while please be patient${NC}"
-    # -e/-d/-O apply to the bundle given before them, so they go after -p
+    # -e/-d/-O apply to the bundle given before them, so they go after its -p
     morphe patch \
         --patches "$patches_file" \
         "${force_args[@]}" \
         "${extra_args[@]}" \
+        "${custom_args[@]}" \
         --out "$output_apk" \
         "$apk_filename"
 

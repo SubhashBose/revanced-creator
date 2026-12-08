@@ -45,9 +45,33 @@ coming back.
 | Announcements | no Morphe equivalent | — |
 | Spoof client (`-e`) | Spoof video streams | enabled by default |
 
+## Default settings (custom patch)
+
+`custom-patches/` holds our own **Default settings** patch, applied when
+`default-settings/<app>.txt` exists. It changes the defaults of Morphe in-app settings:
+
+| Setting | Morphe default | Ours |
+|---|---|---|
+| `morphe_header_logo` (Appearance › Header logo) | DEFAULT | PREMIUM |
+| `morphe_swipe_left_zone` (Gestures › Swipe controls › Left swipe gesture) | OFF | BRIGHTNESS |
+| `morphe_swipe_right_zone` (Gestures › Swipe controls › Right swipe gesture) | OFF | VOLUME |
+| `morphe_swipe_lowest_value_enable_auto_brightness` (Enable auto-brightness gesture) | off | on |
+| `morphe_glass_menus` (Appearance › Glass menus › Enable glass menus) | off | on |
+
+## Custom app name (custom patch)
+
+`custom-patches/` also has **Custom app name** (off unless `app_name` is set), which sets the
+launcher name of apps whose bundle has no **Custom branding** patch.
+
+| App | Name | How |
+|---|---|---|
+| YouTube | YouTube Premium | Custom branding `customName` |
+| YouTube Music | YT Music Premium | Custom branding `customName` |
+| Google Photos | Photos Premium | Custom app name (`app_name`) |
+
 ## YouTube Music and Google Photos
 
-Same as before: bundle defaults.
+Bundle defaults, plus the app names above.
 
 * Music: all default patches (Hide ads, SponsorBlock, Return YouTube Dislike,
   Discord Rich Presence, Scrobbling, Downloads, …).

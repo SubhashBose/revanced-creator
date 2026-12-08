@@ -20,7 +20,7 @@ is described in [PATCHES.md](PATCHES.md).
 ## deps
 
 - bash, curl, jq
-- java 21 or newer
+- java 21 or newer (a JDK if you use [default settings](#default-settings))
 
 ## usage
 
@@ -45,6 +45,8 @@ what_to_patch=google-photos ./patch.sh
 | `force` | `0` | `1` = patch a version the bundle does not support |
 | `output_apk` | `morphe-<app>-<version>.apk` | output file |
 | `additional_args` | | extra `morphe patch` arguments |
+| `app_name` | | launcher name via our **Custom app name** patch (for apps without **Custom branding**, e.g. photos; needs a JDK) |
+| `defaults_file` | `default-settings/<app>.txt` if it exists | in-app setting defaults, see below; `none` = off |
 | `GITHUB_TOKEN` | | avoids GitHub API rate limits |
 | `MORPHE_DATA_DIR` | `./morphe-data` | Morphe's data folder (default keystore, temp files) |
 
@@ -63,6 +65,25 @@ additional_args="--keystore=my.keystore --keystore-entry-alias=alias --keystore-
 # list patches and supported versions (after a first run downloaded the files)
 java -jar morphe-desktop-*-all.jar list-patches --patches MorpheApp_morphe-patches-*.mpp -f com.google.android.youtube --with-options
 ```
+
+## Default settings
+
+Patch options (`-O`) only change what a patch does while patching. Morphe's in-app
+settings (header logo, hide toggles, …) have defaults fixed in Morphe's code; to change
+those, list them in `default-settings/<what_to_patch>.txt`:
+
+```
+# default-settings/youtube.txt
+morphe_header_logo = PREMIUM
+```
+
+When that file exists, `patch.sh` builds the small `custom-patches/` bundle (needs a JDK:
+`javac`, `jar`) and applies its **Default settings** patch, which changes the default value
+of those settings in the app. Keys and possible values are in Morphe's
+[Settings.java](https://github.com/MorpheApp/morphe-patches/blob/main/extensions/youtube/src/main/java/app/morphe/extension/youtube/settings/Settings.java);
+a key or value that does not exist fails the build. A setting you already changed in the
+app keeps your value. Use `defaults_file=path/to/file.txt` for another file, or
+`defaults_file=none` to skip it. Works for YouTube and YouTube Music.
 
 ## GitHub Actions
 

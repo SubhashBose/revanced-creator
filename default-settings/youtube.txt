@@ -1,0 +1,22 @@
+# Default values of Morphe in-app settings for YouTube, applied by the
+# "Default settings" patch (custom-patches/). One "key = value" per line.
+#
+# Keys and their values are in Settings.java of the Morphe patches:
+# https://github.com/MorpheApp/morphe-patches/blob/main/extensions/youtube/src/main/java/app/morphe/extension/youtube/settings/Settings.java
+# Values: true/false, numbers, text, or the name of a choice (any case).
+# A key or value that does not exist fails the build.
+#
+# A setting changed in the app keeps its value; these only change the default.
+
+# Header logo: DEFAULT, REGULAR, PREMIUM, MORPHE or CUSTOM
+morphe_header_logo = PREMIUM
+
+# Gestures > Swipe controls
+# Left / Right swipe gesture: OFF, VOLUME, BRIGHTNESS or SPEED
+morphe_swipe_left_zone = BRIGHTNESS
+morphe_swipe_right_zone = VOLUME
+# Enable auto-brightness gesture
+morphe_swipe_lowest_value_enable_auto_brightness = true
+
+# Appearance > Glass menus > Enable glass menus
+morphe_glass_menus = true
