@@ -21,6 +21,9 @@ morphe_swipe_lowest_value_enable_auto_brightness = true
 # Appearance > Glass menus > Enable glass menus
 morphe_glass_menus = true
 
+# Appearance > Startup animation: DISABLED, MORPHE_COLOR, MORPHE_MONOCHROME, ...
+morphe_splash_screen_style = DISABLED
+
 # SponsorBlock > segment categories. These are text settings, so the value must be one of
 # (exactly): skip, skip-once, manual-skip, seekbar-only, ignore
 #   skip = Skip automatically, skip-once = Skip automatically once,

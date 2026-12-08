@@ -29,6 +29,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction;
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference;
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
 import com.android.tools.smali.dexlib2.iface.reference.StringReference;
+import com.android.tools.smali.dexlib2.iface.reference.TypeReference;
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod;
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter;
 import kotlin.Unit;
@@ -258,13 +259,7 @@ public final class DefaultSettingsPatch {
                     String key = ((StringReference) ((ReferenceInstruction) keyLoad).getReference()).getString();
                     if (!keys.contains(key) || found.containsKey(key)) continue;
 
-                    String enumType = null;
-                    if (kind == Kind.ENUM) {
-                        Instruction defaultLoad = lastWrite(instructions, i, defaultRegister);
-                        if (defaultLoad != null && defaultLoad.getOpcode() == Opcode.SGET_OBJECT) {
-                            enumType = ((FieldReference) ((ReferenceInstruction) defaultLoad).getReference()).getType();
-                        }
-                    }
+                    String enumType = kind == Kind.ENUM ? enumTypeOf(instructions, i, defaultRegister) : null;
                     found.put(key, new Declaration(kind, enumType));
                 }
             }
@@ -273,16 +268,46 @@ public final class DefaultSettingsPatch {
         return found;
     }
 
+    /**
+     * The enum type of the default value in register at the constructor call at index: from
+     * {@code sget-object} of an enum constant, {@code check-cast}, or the return type of a method
+     * call such as {@code invoke-static {}, LFoo;->getDefaultStyle()LStyle;} + {@code move-result-object}.
+     */
+    private static String enumTypeOf(List<Instruction> instructions, int index, int register) {
+        int load = lastWriteIndex(instructions, index, register);
+        if (load < 0) return null;
+        Instruction instruction = instructions.get(load);
+        switch (instruction.getOpcode()) {
+            case SGET_OBJECT:
+                return ((FieldReference) ((ReferenceInstruction) instruction).getReference()).getType();
+            case CHECK_CAST:
+                return ((TypeReference) ((ReferenceInstruction) instruction).getReference()).getType();
+            case MOVE_RESULT_OBJECT:
+                if (load > 0 && instructions.get(load - 1) instanceof ReferenceInstruction call
+                        && call.getReference() instanceof MethodReference method) {
+                    return method.getReturnType();
+                }
+                return null;
+            default:
+                return null;
+        }
+    }
+
     /** The last instruction before index that writes register, or null. */
     private static Instruction lastWrite(List<Instruction> instructions, int index, int register) {
+        int i = lastWriteIndex(instructions, index, register);
+        return i < 0 ? null : instructions.get(i);
+    }
+
+    private static int lastWriteIndex(List<Instruction> instructions, int index, int register) {
         for (int i = index - 1; i >= 0; i--) {
             Instruction instruction = instructions.get(i);
             if (instruction.getOpcode().setsRegister() && instruction instanceof OneRegisterInstruction one
                     && one.getRegisterA() == register) {
-                return instruction;
+                return i;
             }
         }
-        return null;
+        return -1;
     }
 
     /** The kind of setting a class is, following its superclasses up to the Morphe base settings. */
