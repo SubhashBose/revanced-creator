@@ -1,0 +1,9 @@
+# Default values of Morphe in-app settings for YouTube Music, applied by the
+# "Default settings" patch (custom-patches/). One "key = value" per line.
+# See default-settings/youtube.txt for the format.
+#
+# A setting changed in the app keeps its value; these only change the default.
+
+# No "patched on another device / days ago" warning on the first launches: the check stops
+# after this many warnings (default 0, stops at 2). Our builds are made on GitHub, not on the phone.
+morphe_check_environment_warnings_issued = 2

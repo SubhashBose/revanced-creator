@@ -8,6 +8,10 @@
 #
 # A setting changed in the app keeps its value; these only change the default.
 
+# No "patched on another device / days ago" warning on the first launches: the check stops
+# after this many warnings (default 0, stops at 2). Our builds are made on GitHub, not on the phone.
+morphe_check_environment_warnings_issued = 2
+
 # Header logo: DEFAULT, REGULAR, PREMIUM, MORPHE or CUSTOM
 morphe_header_logo = PREMIUM
 
@@ -20,6 +24,9 @@ morphe_swipe_lowest_value_enable_auto_brightness = true
 
 # Appearance > Glass menus > Enable glass menus
 morphe_glass_menus = true
+
+# Ads > Hide get Premium button
+morphe_hide_get_premium_button = true
 
 # Appearance > Startup animation: DISABLED, MORPHE_COLOR, MORPHE_MONOCHROME, ...
 morphe_splash_screen_style = DISABLED

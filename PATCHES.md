@@ -50,17 +50,24 @@ coming back.
 `custom-patches/` holds our own **Default settings** patch, applied when
 `default-settings/<app>.txt` exists. It changes the defaults of Morphe in-app settings:
 
+YouTube (`default-settings/youtube.txt`):
+
 | Setting | Morphe default | Ours |
 |---|---|---|
+| `morphe_check_environment_warnings_issued` (hidden: "patched on another device / days ago" warning) | warns on the first 2 launches | never (`2`) |
 | `morphe_header_logo` (Appearance › Header logo) | DEFAULT | PREMIUM |
 | `morphe_swipe_left_zone` (Gestures › Swipe controls › Left swipe gesture) | OFF | BRIGHTNESS |
 | `morphe_swipe_right_zone` (Gestures › Swipe controls › Right swipe gesture) | OFF | VOLUME |
 | `morphe_swipe_lowest_value_enable_auto_brightness` (Enable auto-brightness gesture) | off | on |
 | `morphe_glass_menus` (Appearance › Glass menus › Enable glass menus) | off | on |
+| `morphe_hide_get_premium_button` (Ads › Hide get Premium button) | off | on |
 | `morphe_splash_screen_style` (Appearance › Startup animation) | depends on the YouTube version | `DISABLED` |
 | `morphe_sb_sponsor` (SponsorBlock › Sponsor) | Skip automatically once (`skip-once`) | Show a skip button (`manual-skip`) |
 | `morphe_sb_preview` (SponsorBlock › Preview/Recap) | Disable (`ignore`) | Show a skip button (`manual-skip`) |
 | `morphe_sb_filler` (SponsorBlock › Filler Tangent/Jokes) | Disable (`ignore`) | Show a skip button (`manual-skip`) |
+
+YouTube Music (`default-settings/youtube-music.txt`): only
+`morphe_check_environment_warnings_issued = 2`. The Photos (De-Vanced) build has no such warning.
 
 ## Custom app name (custom patch)
 
