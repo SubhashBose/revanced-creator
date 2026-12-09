@@ -30,7 +30,11 @@ cd REPO
 ./patch.sh                                 # youtube
 what_to_patch=youtube-music ./patch.sh
 what_to_patch=google-photos ./patch.sh
+./patch.sh --list-versions                 # supported versions of every app, no patching
 ```
+
+The apps are in the `APPS` table at the top of `patch.sh` (name, package, stock apk
+prefix, patches repo). A row added there can be patched and is listed by `--list-versions`.
 
 ### options (environment variables)
 
@@ -94,6 +98,9 @@ app keeps your value. Use `defaults_file=path/to/file.txt` for another file, or
   Secret `REVANCED_CREATOR_KEYSTORE` = base64 of the signing keystore (alias `alias`,
   password `ReVanced`).
 - **Push release / Push release pages**: publish the CI artifacts.
+- **Supported versions** (`versions.yml`): run it to see, in the run's summary, the
+  versions the latest patches support for each app and which uploaded stock apk a
+  build would use (or which one to upload). Optional input: one app.
 - **Get latest patches release version** (`check.yml`): records the latest bundle
   versions in `release-versions/patches-latest.md`.
 

@@ -8,6 +8,7 @@
 # Settings (all optional, pass as environment variables):
 #
 #   what_to_patch     youtube (default) | youtube-music | google-photos | reddit | custom
+#                     (the apps are in APPS below)
 #   apk_version       stock app version to patch. Default: the newest version that is both
 #                     supported by the patches and uploaded to the stock APK release.
 #   apk_filename      local stock APK (.apk/.apkm/.xapk/.apks). Required for "custom";
@@ -33,8 +34,25 @@
 #                     (for apps whose bundle has no "Custom branding" patch, e.g. google-photos)
 #   GITHUB_TOKEN      optional, avoids GitHub API rate limits
 #   MORPHE_DATA_DIR   Morphe data folder (keystore, temp files). Default: ./morphe-data
+#
+# List the app versions the patches support instead of patching:
+#
+#   ./patch.sh --list-versions
+#
+# lists every app in APPS (or only what_to_patch, if set) with its supported versions
+# and the stock APK a build would use. With GITHUB_STEP_SUMMARY set (GitHub Actions),
+# it also writes a table to the job summary.
 
 set -eo pipefail
+
+# Apps: name (what_to_patch, also the stock APK release tag), package, stock APK file
+# prefix (<prefix>-<version>.apk), default patches repo. A new row is patched and listed.
+APPS="
+youtube        com.google.android.youtube             YouTube        MorpheApp/morphe-patches
+youtube-music  com.google.android.apps.youtube.music  YouTube-Music  MorpheApp/morphe-patches
+google-photos  com.google.android.apps.photos         Google-Photos  RookieEnough/De-Vanced
+reddit         com.reddit.frontpage                   Reddit         MorpheApp/morphe-patches
+"
 
 RED='\033[0;31m'
 YELLOW='\033[1;33m'
@@ -94,8 +112,15 @@ release_asset() {
 
 morphe() { java -jar "$cli_file" "$@"; }
 
-main() {
-    : "${what_to_patch:=youtube}"
+app_names() { awk 'NF { print $1 }' <<<"$APPS"; }
+
+# app_info <app>: sets package, apk_prefix, app_patches_repo; fails for an unknown app
+app_info() {
+    read -r _ package apk_prefix app_patches_repo < <(awk -v a="$1" '$1 == a' <<<"$APPS") &&
+        [ -n "$package" ]
+}
+
+setup() {
     : "${apk_repo:=${GITHUB_REPOSITORY:-SubhashBose/revanced-creator}}"
     : "${force:=0}"
     : "${MORPHE_DATA_DIR:=$PWD/morphe-data}"
@@ -108,37 +133,109 @@ main() {
     [ "${java_major:-0}" -ge 21 ] || die "java 21 or newer is required, found ${java_major:-none}, exiting!"
     out "${YELLOW}java version $java_major found${NC}"
 
-    case "$what_to_patch" in
-        youtube)       package=com.google.android.youtube;            apk_prefix=YouTube ;;
-        youtube-music) package=com.google.android.apps.youtube.music; apk_prefix=YouTube-Music ;;
-        google-photos) package=com.google.android.apps.photos;        apk_prefix=Google-Photos
-                       : "${patches_repo:=RookieEnough/De-Vanced}" ;;
-        reddit)        package=com.reddit.frontpage;                  apk_prefix=Reddit ;;
-        custom)        package= ;;
-        *)             die "'$what_to_patch' is not supported, exiting!" ;;
-    esac
-    : "${patches_repo:=MorpheApp/morphe-patches}"
-
     ## Morphe CLI
     read -r cli_tag cli_name cli_url < <(release_asset MorpheApp/morphe-desktop "$cli_tag" '-all\.jar$') ||
         die "getting Morphe CLI release info failed, exiting!"
     [ -n "$cli_url" ] || die "no Morphe CLI jar found in MorpheApp/morphe-desktop ${cli_tag:-latest}, exiting!"
     cli_file=$cli_name
     [ -f "$cli_file" ] || download "$cli_url" "$cli_file"
+    out "${YELLOW}morphe cli     : $cli_tag ($cli_file)${NC}"
+}
+
+# get_patches <repo or local .mpp> <tag|"">: sets bundle_file, bundle_tag (downloads if needed)
+get_patches() {
+    local name url
+    if [ -f "$1" ]; then
+        bundle_file=$1
+        bundle_tag=local
+        return
+    fi
+    read -r bundle_tag name url < <(release_asset "$1" "$2" '\.mpp$') ||
+        die "getting patches release info from $1 failed, exiting!"
+    [ -n "$url" ] || die "no .mpp file found in $1 ${2:-latest}, exiting!"
+    bundle_file="${1//\//_}-${bundle_tag}.mpp"
+    [ -f "$bundle_file" ] || download "$url" "$bundle_file"
+}
+
+# supported_versions <bundle> <package>: "<version> <number of patches>" lines, best first
+supported_versions() {
+    morphe list-versions --patches "$1" -f "$2" 2>&1 |
+        awk '/^\t[0-9]/ { n = $2; gsub(/[^0-9]/, "", n); print $1, n }'
+}
+
+# stock_assets <app>: "<name> <url>" of the stock APKs in the $apk_repo release tagged <app>
+stock_assets() {
+    gh_api "repos/$apk_repo/releases/tags/$1" | jq -r '.assets[] | "\(.name) \(.browser_download_url)"'
+}
+
+asset_for() { # <version> -> "<name> <url>" from $assets, for $apk_prefix
+    awk -v p="$apk_prefix-$1." '
+        index($1, p) == 1 && $1 ~ /\.(apk|apkm|xapk|apks)$/ { print; exit }' <<<"$assets"
+}
+
+uploaded_versions() { # from $assets, for $apk_prefix, oldest first
+    awk -v p="$apk_prefix-" 'index($1, p) == 1 && $1 ~ /\.(apk|apkm|xapk|apks)$/ {
+        n = substr($1, length(p) + 1); sub(/\.[a-z]+$/, "", n); print n }' <<<"$assets" | sort -uV
+}
+
+list_versions() {
+    local apps app summary="" line v n use list
+    setup
+    apps=${what_to_patch:-$(app_names)}
+    summary="| App | Patches | Supported versions (best first, number of patches) | Stock APK a build uses |"$'\n'
+    summary+="|---|---|---|---|"$'\n'
+    for app in $apps; do
+        app_info "$app" || die "'$app' is not in APPS, exiting!"
+        get_patches "${patches_repo:-$app_patches_repo}" "$patches_tag"
+        list=""
+        use=""
+        assets=$(stock_assets "$app" 2>/dev/null) || assets=""
+        out "${YELLOW}$app ($package), $([ -f "${patches_repo:-$app_patches_repo}" ] || echo "${patches_repo:-$app_patches_repo} ")$bundle_tag:${NC}"
+        while read -r v n; do
+            [ -n "$v" ] || continue
+            list+="${list:+, }$v ($n)"
+            if [ -z "$use" ] && [ -n "$(asset_for "$v")" ]; then use=$v; fi
+            out "    $v  ($n patches)$([ -n "$(asset_for "$v")" ] && echo "  uploaded")"
+        done < <(supported_versions "$bundle_file" "$package")
+        [ -n "$list" ] || { list="none"; out "    no supported versions"; }
+        if [ -n "$use" ]; then
+            line="$use"
+        elif [ "$list" = none ]; then
+            line="-"
+        elif [ -z "$assets" ]; then
+            line="no \`$app\` release in $apk_repo"
+        else
+            line="none uploaded: upload \`$apk_prefix-${list%% *}.apk\`"
+        fi
+        out "    build uses: ${line//\`/}"
+        summary+="| $app | $([ -f "${patches_repo:-$app_patches_repo}" ] && echo "$bundle_file" || echo "${patches_repo:-$app_patches_repo} $bundle_tag") | $list | $line |"$'\n'
+    done
+    if [ -n "$GITHUB_STEP_SUMMARY" ]; then
+        { echo "## Supported app versions"; echo; echo "Morphe CLI $cli_tag, stock APKs from \`$apk_repo\`."; echo
+          printf '%s' "$summary"; } >> "$GITHUB_STEP_SUMMARY"
+    fi
+}
+
+main() {
+    if [ "$1" = --list-versions ]; then
+        list_versions
+        return
+    fi
+    [ $# -eq 0 ] || die "unknown argument '$1' (settings are environment variables, see the top of patch.sh), exiting!"
+
+    : "${what_to_patch:=youtube}"
+    if [ "$what_to_patch" = custom ]; then
+        package=
+    else
+        app_info "$what_to_patch" || die "'$what_to_patch' is not supported, exiting!"
+    fi
+    : "${patches_repo:=${app_patches_repo:-MorpheApp/morphe-patches}}"
+    setup
 
     ## patches bundle
-    if [ -f "$patches_repo" ]; then
-        patches_file=$patches_repo
-        patches_tag=local
-    else
-        read -r patches_tag patches_name patches_url < <(release_asset "$patches_repo" "$patches_tag" '\.mpp$') ||
-            die "getting patches release info from $patches_repo failed, exiting!"
-        [ -n "$patches_url" ] || die "no .mpp file found in $patches_repo ${patches_tag:-latest}, exiting!"
-        patches_file="${patches_repo//\//_}-${patches_tag}.mpp"
-        [ -f "$patches_file" ] || download "$patches_url" "$patches_file"
-    fi
-
-    out "${YELLOW}morphe cli     : $cli_tag ($cli_file)${NC}"
+    get_patches "$patches_repo" "$patches_tag"
+    patches_file=$bundle_file
+    patches_tag=$bundle_tag
     out "${YELLOW}patches        : $patches_repo $patches_tag ($patches_file)${NC}"
 
     ## stock apk
@@ -151,21 +248,14 @@ main() {
     else
         # versions the patches support, best first
         supported=()
-        while read -r v; do supported+=("$v"); done < <(
-            morphe list-versions --patches "$patches_file" -f "$package" 2>&1 | awk '/^\t[0-9]/ {print $1}')
+        while read -r v _; do supported+=("$v"); done < <(supported_versions "$patches_file" "$package")
         [ "${#supported[@]}" -gt 0 ] || die "the patches support no version of $package, exiting!"
         out "${YELLOW}supported      : ${supported[*]}${NC}"
 
         # stock apks uploaded to $apk_repo, release tag = $what_to_patch
-        assets=$(gh_api "repos/$apk_repo/releases/tags/$what_to_patch" |
-            jq -r '.assets[] | "\(.name) \(.browser_download_url)"') ||
+        assets=$(stock_assets "$what_to_patch") ||
             die "getting stock apks from $apk_repo release '$what_to_patch' failed, exiting!"
-        asset_for() { # <version> -> "<name> <url>"
-            awk -v p="$apk_prefix-$1." '
-                index($1, p) == 1 && $1 ~ /\.(apk|apkm|xapk|apks)$/ { print; exit }' <<<"$assets"
-        }
-        available=$(awk -v p="$apk_prefix-" 'index($1, p) == 1 && $1 ~ /\.(apk|apkm|xapk|apks)$/ {
-                n = substr($1, length(p) + 1); sub(/\.[a-z]+$/, "", n); print n }' <<<"$assets" | sort -uV)
+        available=$(uploaded_versions)
 
         if [ -z "$apk_version" ]; then
             for v in "${supported[@]}"; do

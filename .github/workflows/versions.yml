@@ -1,0 +1,26 @@
+name: Supported versions
+# Lists, for every app in patch.sh's APPS table, the versions the latest patches support
+# and which uploaded stock APK a CI build would use. The table is in the run's summary.
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: 'Only this app (e.g. youtube-music); empty = all apps'
+        required: false
+        default: ''
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '21'
+      - name: List supported versions
+        env:
+          what_to_patch: ${{ inputs.app }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash patch.sh --list-versions
