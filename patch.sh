@@ -7,7 +7,7 @@
 #
 # Settings (all optional, pass as environment variables):
 #
-#   what_to_patch     youtube (default) | youtube-music | google-photos | reddit | custom
+#   what_to_patch     youtube (default) | youtube-music | google-photos | reddit | mygate | custom
 #                     (the apps are in APPS below)
 #   apk_version       stock app version to patch. Default: the newest version that is both
 #                     supported by the patches and uploaded to the stock APK release.
@@ -52,6 +52,7 @@ youtube        com.google.android.youtube             YouTube        MorpheApp/m
 youtube-music  com.google.android.apps.youtube.music  YouTube-Music  MorpheApp/morphe-patches
 google-photos  com.google.android.apps.photos         Google-Photos  RookieEnough/De-Vanced
 reddit         com.reddit.frontpage                   Reddit         MorpheApp/morphe-patches
+mygate         com.mygate.user                        mygate         tokudai-vs/tokudai-patches
 "
 
 RED='\033[0;31m'
@@ -157,10 +158,11 @@ get_patches() {
     [ -f "$bundle_file" ] || download "$url" "$bundle_file"
 }
 
-# supported_versions <bundle> <package>: "<version> <number of patches>" lines, best first
+# supported_versions <bundle> <package>: "<version> <number of patches>" lines, best first:
+# most patches, then newest (Morphe keeps the bundle's order for versions with as many patches)
 supported_versions() {
     morphe list-versions --patches "$1" -f "$2" 2>&1 |
-        awk '/^\t[0-9]/ { n = $2; gsub(/[^0-9]/, "", n); print $1, n }'
+        awk '/^\t[0-9]/ { n = $2; gsub(/[^0-9]/, "", n); print $1, n }' | sort -k2,2nr -k1,1Vr
 }
 
 # stock_assets <app>: "<name> <url>" of the stock APKs in the $apk_repo release tagged <app>
@@ -317,6 +319,7 @@ main() {
     fi
 
     out "${BLUE}patching started, it may take a while please be patient${NC}"
+    patch_log=$(mktemp)
     # -e/-d/-O apply to the bundle given before them, so they go after its -p
     morphe patch \
         --patches "$patches_file" \
@@ -324,9 +327,21 @@ main() {
         "${extra_args[@]}" \
         "${custom_args[@]}" \
         --out "$output_apk" \
-        "$apk_filename"
+        "$apk_filename" 2>&1 | tee "$patch_log"
 
     [ -f "$output_apk" ] || die "patching failed, $output_apk was not created!"
+    # Morphe patches any apk, even a wrong one (with no patches), so check what it patched
+    apk_package=$(sed -n 's/.*Filtering patches for \([^ ]*\) v.*/\1/p' "$patch_log" | head -1)
+    applied=$(sed -n 's/.*Applying \([0-9]*\) patches.*/\1/p' "$patch_log" | head -1)
+    rm -f "$patch_log"
+    if [ -n "$package" ] && [ -n "$apk_package" ] && [ "$apk_package" != "$package" ]; then
+        rm -f "$output_apk"
+        die "$apk_filename is $apk_package, not $what_to_patch ($package): upload the right apk, exiting!"
+    fi
+    if [ "$applied" = 0 ]; then
+        rm -f "$output_apk"
+        die "no patch was applied to $apk_filename, exiting!"
+    fi
     out "${BLUE}done: $output_apk${NC}"
 }
 

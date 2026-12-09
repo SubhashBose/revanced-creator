@@ -1,6 +1,6 @@
 # revanced-creator (Morphe edition)
 
-Builds patched YouTube, YouTube Music and Google Photos apks with the
+Builds patched YouTube, YouTube Music, Google Photos and MyGate apks with the
 [Morphe CLI](https://github.com/MorpheApp/morphe-desktop) and Morphe patch bundles,
 on GitHub Actions or by hand.
 
@@ -40,11 +40,11 @@ prefix, patches repo). A row added there can be patched and is listed by `--list
 
 | variable | default | meaning |
 |---|---|---|
-| `what_to_patch` | `youtube` | `youtube`, `youtube-music`, `google-photos`, `reddit` or `custom` |
+| `what_to_patch` | `youtube` | `youtube`, `youtube-music`, `google-photos`, `reddit`, `mygate` or `custom` |
 | `apk_version` | newest supported + uploaded | stock version to patch |
 | `apk_filename` | | local stock apk/apkm/xapk/apks; needed for `custom`, skips the download otherwise |
 | `apk_repo` | `$GITHUB_REPOSITORY` or `SubhashBose/revanced-creator` | repo whose releases hold the stock apks |
-| `patches_repo` | `MorpheApp/morphe-patches` (`RookieEnough/De-Vanced` for photos) | GitHub repo of the `.mpp` bundle, or a local `.mpp` file |
+| `patches_repo` | from the `APPS` table: `MorpheApp/morphe-patches`, `RookieEnough/De-Vanced` (photos), `tokudai-vs/tokudai-patches` (mygate) | GitHub repo of the `.mpp` bundle, or a local `.mpp` file |
 | `patches_tag`, `cli_tag` | latest release | pin a patches / CLI release tag, e.g. `v2.5.0` |
 | `force` | `0` | `1` = patch a version the bundle does not support |
 | `output_name` | `<app>` | name in the output file `morphe-<name>-<version>.apk`, e.g. `yt-music` |
@@ -93,7 +93,7 @@ app keeps your value. Use `defaults_file=path/to/file.txt` for another file, or
 
 ## GitHub Actions
 
-- **CI** (`ci.yml`): builds youtube, youtube-black, youtube-music and google-photos
+- **CI** (`ci.yml`): builds youtube, youtube-black, youtube-music, google-photos and mygate
   and downloads [MicroG-RE](https://github.com/MorpheApp/MicroG-RE).
   Secret `REVANCED_CREATOR_KEYSTORE` = base64 of the signing keystore (alias `alias`,
   password `ReVanced`).
@@ -105,6 +105,7 @@ app keeps your value. Use `defaults_file=path/to/file.txt` for another file, or
   versions in `release-versions/patches-latest.md`.
 
 When the bundle moves to a new app version, upload the stock apk
-(`YouTube-<version>.apk`, `YT-Music-<version>.apk`, `Google-Photos-<version>.apk`,
-or `.apkm`) to the release tagged `youtube`, `youtube-music` or `google-photos`.
+(`YouTube-<version>.apk`, `YouTube-Music-<version>.apk`, `Google-Photos-<version>.apk`,
+`mygate-<version>.apk`, or `.apkm`) to the release tagged `youtube`, `youtube-music`,
+`google-photos` or `mygate`. `patch.sh` stops if the apk is a different app than expected.
 The CI log lists the supported versions when none is uploaded.

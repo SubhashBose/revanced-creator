@@ -45,6 +45,11 @@ jobs:
             args: ""
             # De-Vanced has no branding patch: named by custom-patches "Custom app name"
             app_name: Photos Premium
+          - name: mygate
+            app: mygate
+            args: ""
+            # tokudai-patches has no branding patch: named by custom-patches "Custom app name"
+            app_name: mygate Premium
     steps:
       - uses: actions/checkout@v4
       - name: Install Java

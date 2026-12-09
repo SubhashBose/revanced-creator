@@ -15,7 +15,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           # one line per patches bundle used by patch.sh
-          for repo in MorpheApp/morphe-patches RookieEnough/De-Vanced; do
+          for repo in MorpheApp/morphe-patches RookieEnough/De-Vanced tokudai-vs/tokudai-patches; do
             tag=$(curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" \
               "https://api.github.com/repos/$repo/releases/latest" | jq -r .tag_name)
             echo "$repo $tag"

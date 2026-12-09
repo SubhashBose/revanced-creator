@@ -7,6 +7,7 @@ Patch bundles used by `patch.sh`:
 | YouTube | [MorpheApp/morphe-patches](https://github.com/MorpheApp/morphe-patches) | 21.35.448, 21.30.216, 21.28.208, 21.23.492, 20.26.46 |
 | YouTube Music | [MorpheApp/morphe-patches](https://github.com/MorpheApp/morphe-patches) | 9.35.54, 9.30.53, 9.15.51 |
 | Google Photos | [RookieEnough/De-Vanced](https://github.com/RookieEnough/De-Vanced) (community bundle) | 7.92.0.977185651, 7.80.0.929302933 |
+| MyGate (`com.mygate.user`) | [tokudai-vs/tokudai-patches](https://github.com/tokudai-vs/tokudai-patches) (community bundle) | 7.42.0, 7.41.1, 7.41.0, 7.40.1, 7.39.0, 7.38.2 |
 
 Check the current list with:
 
@@ -80,6 +81,7 @@ launcher name of apps whose bundle has no **Custom branding** patch.
 | YouTube | YouTube Premium | Custom branding `customName` |
 | YouTube Music | YT Music Premium | Custom branding `customName` |
 | Google Photos | Photos Premium | Custom app name (`app_name`) |
+| MyGate | mygate Premium | Custom app name (`app_name`) |
 
 ## YouTube Music and Google Photos
 
@@ -90,6 +92,12 @@ Bundle defaults, plus the app names above.
 * Photos (De-Vanced): GmsCore support, Spoof features (Pixel unlimited backup),
   Fix selected account persistence. Off by default: Enable DCIM folders backup control,
   Clone app.
+
+## MyGate
+
+All 5 tokudai-patches patches, all on by default: Remove ads, GmsCore support (push
+notifications, gate approvals and e-Intercom with MicroG-RE, vendor `app.revanced.android.gms`),
+Remove home screen bloat, Hide bottom navigation bar, Clean up Settings page.
 
 ## Installing
 
