@@ -4,13 +4,15 @@
 # Keys and their values are in Settings.java of the Morphe patches:
 # https://github.com/MorpheApp/morphe-patches/blob/main/extensions/youtube/src/main/java/app/morphe/extension/youtube/settings/Settings.java
 # Values: true/false, numbers, text, or the name of a choice (any case).
-# A key or value that does not exist fails the build.
+# A key or value that does not exist fails the build, unless the key starts with '?'
+# ("?key = value"): then a key the app does not have is skipped.
 #
 # A setting changed in the app keeps its value; these only change the default.
 
 # No "patched on another device / days ago" warning on the first launches: the check stops
 # after this many warnings (default 0, stops at 2). Our builds are made on GitHub, not on the phone.
-morphe_check_environment_warnings_issued = 2
+# Morphe does not show this warning at the moment; '?' = skip it if Morphe removes the setting.
+?morphe_check_environment_warnings_issued = 2
 
 # Header logo: DEFAULT, REGULAR, PREMIUM, MORPHE or CUSTOM
 morphe_header_logo = PREMIUM

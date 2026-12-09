@@ -54,7 +54,7 @@ YouTube (`default-settings/youtube.txt`):
 
 | Setting | Morphe default | Ours |
 |---|---|---|
-| `morphe_check_environment_warnings_issued` (hidden: "patched on another device / days ago" warning) | warns on the first 2 launches | never (`2`) |
+| `morphe_check_environment_warnings_issued` (hidden: "patched on another device / days ago" warning) | warns on the first 2 launches | never (`2`); optional `?` key |
 | `morphe_header_logo` (Appearance › Header logo) | DEFAULT | PREMIUM |
 | `morphe_swipe_left_zone` (Gestures › Swipe controls › Left swipe gesture) | OFF | BRIGHTNESS |
 | `morphe_swipe_right_zone` (Gestures › Swipe controls › Right swipe gesture) | OFF | VOLUME |
@@ -67,7 +67,8 @@ YouTube (`default-settings/youtube.txt`):
 | `morphe_sb_filler` (SponsorBlock › Filler Tangent/Jokes) | Disable (`ignore`) | Show a skip button (`manual-skip`) |
 
 YouTube Music (`default-settings/youtube-music.txt`): only
-`morphe_check_environment_warnings_issued = 2`. The Photos (De-Vanced) build has no such warning.
+`?morphe_check_environment_warnings_issued = 2`. Morphe does not run this check at the
+moment, so it only matters if a later version turns it back on. The Photos (De-Vanced) build has no such warning.
 
 ## Custom app name (custom patch)
 

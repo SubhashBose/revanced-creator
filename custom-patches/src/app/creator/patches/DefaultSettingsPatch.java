@@ -39,6 +39,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -136,16 +137,33 @@ public final class DefaultSettingsPatch {
         return defaults;
     }
 
-    private static void apply(Map<String, String> defaults) {
-        if (defaults.isEmpty()) {
-            LOG.info("Default settings: nothing to change");
-            return;
+    private static void apply(Map<String, String> entries) {
+        // "?key = value": optional, skipped if the app has no such setting (instead of failing the build)
+        Map<String, String> defaults = new LinkedHashMap<>();
+        Set<String> optional = new HashSet<>();
+        for (Map.Entry<String, String> entry : entries.entrySet()) {
+            String key = entry.getKey();
+            if (key.startsWith("?")) {
+                key = key.substring(1).strip();
+                optional.add(key);
+            }
+            defaults.put(key, entry.getValue());
         }
 
         Map<String, Declaration> declarations = findDeclarations(defaults.keySet());
         List<String> problems = new ArrayList<>();
-        for (String key : defaults.keySet()) {
-            if (!declarations.containsKey(key)) problems.add(key + ": no Morphe setting with this key in this app");
+        for (String key : new ArrayList<>(defaults.keySet())) {
+            if (declarations.containsKey(key)) continue;
+            if (optional.contains(key)) {
+                LOG.info("Default settings: skipped optional " + key + " (no Morphe setting with this key in this app)");
+                defaults.remove(key);
+            } else {
+                problems.add(key + ": no Morphe setting with this key in this app");
+            }
+        }
+        if (problems.isEmpty() && defaults.isEmpty()) {
+            LOG.info("Default settings: nothing to change");
+            return;
         }
 
         StringBuilder smali = new StringBuilder();

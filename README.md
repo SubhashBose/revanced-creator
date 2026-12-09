@@ -82,7 +82,8 @@ When that file exists, `patch.sh` builds the small `custom-patches/` bundle (nee
 `javac`, `jar`) and applies its **Default settings** patch, which changes the default value
 of those settings in the app. Keys and possible values are in Morphe's
 [Settings.java](https://github.com/MorpheApp/morphe-patches/blob/main/extensions/youtube/src/main/java/app/morphe/extension/youtube/settings/Settings.java);
-a key or value that does not exist fails the build. A setting you already changed in the
+a key or value that does not exist fails the build, unless the key starts with `?`
+(`?key = value`), which skips a key the app does not have. A setting you already changed in the
 app keeps your value. Use `defaults_file=path/to/file.txt` for another file, or
 `defaults_file=none` to skip it. Works for YouTube and YouTube Music.
 
