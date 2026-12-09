@@ -159,10 +159,13 @@ get_patches() {
 }
 
 # supported_versions <bundle> <package>: "<version> <number of patches>" lines, best first:
-# most patches, then newest (Morphe keeps the bundle's order for versions with as many patches)
+# most patches, then newest (Morphe keeps the bundle's order for versions with as many patches).
+# Morphe prints "\t<version> [versionCodes: ...] (<n> patches)", the versionCodes part only
+# for some bundles.
 supported_versions() {
     morphe list-versions --patches "$1" -f "$2" 2>&1 |
-        awk '/^\t[0-9]/ { n = $2; gsub(/[^0-9]/, "", n); print $1, n }' | sort -k2,2nr -k1,1Vr
+        awk '/^\t[0-9]/ { n = $0; sub(/.*\(/, "", n); sub(/ patch.*/, "", n); print $1, n }' |
+        sort -k2,2nr -k1,1Vr
 }
 
 # stock_assets <app>: "<name> <url>" of the stock APKs in the $apk_repo release tagged <app>
