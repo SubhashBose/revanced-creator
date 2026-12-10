@@ -110,11 +110,11 @@ jobs:
           # optional repository variable: the expected certificate SHA-256, fails the build on mismatch
           EXPECTED_CERT_SHA256: ${{ vars.EXPECTED_CERT_SHA256 }}
         run: |
-          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)apksigner"
+          # read from the apk's signature block: no Android SDK (apksigner) needed on the runner
           expected=$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ': ' | tr 'A-F' 'a-f')
           for apk in morphe-${{ matrix.out || matrix.app }}-*.apk; do
-            "$apksigner" verify --print-certs "$apk" | tee cert.txt
-            sha=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' cert.txt)
+            sha=$(python3 .github/apk-cert.py "$apk")
+            echo "$apk signing certificate SHA-256: $sha"
             echo "**$apk** signing certificate SHA-256: \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
             if [ -n "$expected" ] && [ "$sha" != "$expected" ]; then
               echo "::error::$apk is signed with $sha, expected $expected"
