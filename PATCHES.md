@@ -7,7 +7,7 @@ Patch bundles used by `patch.sh`:
 | YouTube | [MorpheApp/morphe-patches](https://github.com/MorpheApp/morphe-patches) | 21.35.448, 21.30.216, 21.28.208, 21.23.492, 20.26.46 |
 | YouTube Music | [MorpheApp/morphe-patches](https://github.com/MorpheApp/morphe-patches) | 9.35.54, 9.30.53, 9.15.51 |
 | Google Photos | [RookieEnough/De-Vanced](https://github.com/RookieEnough/De-Vanced) (community bundle) | 7.92.0.977185651, 7.80.0.929302933 |
-| MyGate (`com.mygate.user`) | [tokudai-vs/tokudai-patches](https://github.com/tokudai-vs/tokudai-patches) (community bundle) | 7.42.0, 7.41.1, 7.41.0, 7.40.1, 7.39.0, 7.38.2 |
+| MyGate (`com.mygate.user`) | [bufferk/morphe-patches](https://github.com/bufferk/morphe-patches) (community bundle) | 7.38.2 |
 
 Check the current list with:
 
@@ -95,9 +95,16 @@ Bundle defaults, plus the app names above.
 
 ## MyGate
 
-All 5 tokudai-patches patches, all on by default: Remove ads, GmsCore support (push
-notifications, gate approvals and e-Intercom with MicroG-RE, vendor `app.revanced.android.gms`),
-Remove home screen bloat, Hide bottom navigation bar, Clean up Settings page.
+bufferk/morphe-patches has one patch, "MyGate" (with its parts "MyGate Flutter Premium" and
+"MyGate Hide Ads"): unlocks premium, removes ads, and fixes notifications and e-Intercom.
+For notifications it sends MyGate's original signing certificate (SHA-1 `AAB7E367…6987`) to
+Firebase Installations, which otherwise rejects the re-signed app so it never gets a push token.
+There is no GmsCore patch: the app keeps `com.mygate.user` and uses the phone's real Google Play
+services, not MicroG-RE. Uninstall the official app (or an older patched build of a newer
+version) first.
+
+It was switched from tokudai-vs/tokudai-patches, whose builds showed no notifications; that
+bundle used MicroG-RE but did not fix the certificate check.
 
 ## Installing
 

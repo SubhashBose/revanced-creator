@@ -52,7 +52,7 @@ youtube        com.google.android.youtube             YouTube        MorpheApp/m
 youtube-music  com.google.android.apps.youtube.music  YouTube-Music  MorpheApp/morphe-patches
 google-photos  com.google.android.apps.photos         Google-Photos  RookieEnough/De-Vanced
 reddit         com.reddit.frontpage                   Reddit         MorpheApp/morphe-patches
-mygate         com.mygate.user                        mygate         tokudai-vs/tokudai-patches
+mygate         com.mygate.user                        mygate         bufferk/morphe-patches
 "
 
 RED='\033[0;31m'
