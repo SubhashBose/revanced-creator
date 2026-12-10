@@ -8,3 +8,9 @@
 # after this many warnings (default 0, stops at 2). Our builds are made on GitHub, not on the phone.
 # Morphe does not show this warning at the moment; '?' = skip it if Morphe removes the setting.
 ?morphe_check_environment_warnings_issued = 2
+
+# No "Your MicroG is outdated" dialog on app start when a newer MicroG-RE is released.
+# The dialog only shows if the newest MicroG-RE is newer than this version (the one you last
+# tapped "Ignore" on; default empty), so a very high version turns it off for good.
+# Update MicroG-RE from the CI artifact instead. '?' = skip it if Morphe removes the setting.
+?morphe_gms_core_update_dialog_ignored_version = 999.999.999
