@@ -19,10 +19,10 @@ mkdir -p "$build/classes"
 javac -nowarn --release 17 -cp "$cli_jar" -d "$build/classes" $(find "$src" -name '*.java')
 
 cat >"$build/MANIFEST.MF" <<EOF
-Name: revanced-creator custom patches
-Description: Patches of revanced-creator, such as default settings
+Name: morphe-creator custom patches
+Description: Patches of morphe-creator, such as default settings
 Version: 1.0.0
-Author: revanced-creator
+Author: morphe-creator
 License: GNU General Public License v3.0
 EOF
 

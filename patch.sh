@@ -15,7 +15,7 @@
 #                     for other apps it skips the download and the version lookup.
 #   apk_repo          GitHub repo whose releases hold the stock APKs, one release per app,
 #                     tagged with the app name (youtube, youtube-music, google-photos).
-#                     Default: $GITHUB_REPOSITORY or SubhashBose/revanced-creator
+#                     Default: $GITHUB_REPOSITORY or SubhashBose/morphe-creator
 #   patches_repo      GitHub repo with the .mpp patches bundle, or a local .mpp file.
 #                     Default: MorpheApp/morphe-patches (RookieEnough/De-Vanced for google-photos)
 #   patches_tag       release tag of patches_repo to use. Default: latest release
@@ -124,7 +124,7 @@ app_info() {
 }
 
 setup() {
-    : "${apk_repo:=${GITHUB_REPOSITORY:-SubhashBose/revanced-creator}}"
+    : "${apk_repo:=${GITHUB_REPOSITORY:-SubhashBose/morphe-creator}}"
     : "${force:=0}"
     : "${MORPHE_DATA_DIR:=$PWD/morphe-data}"
     export MORPHE_DATA_DIR

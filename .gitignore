@@ -1,6 +1,7 @@
 cache/
 revanced-cache/
 revanced*.keystore
+morphe*.keystore
 *.jar
 *.apk
 *.aria2

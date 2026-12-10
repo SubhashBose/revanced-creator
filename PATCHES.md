@@ -68,9 +68,10 @@ YouTube (`default-settings/youtube.txt`):
 | `morphe_sb_preview` (SponsorBlock › Preview/Recap) | Disable (`ignore`) | Show a skip button (`manual-skip`) |
 | `morphe_sb_filler` (SponsorBlock › Filler Tangent/Jokes) | Disable (`ignore`) | Show a skip button (`manual-skip`) |
 
-YouTube Music (`default-settings/youtube-music.txt`): only
-`?morphe_check_environment_warnings_issued = 2` and
-`?morphe_gms_core_update_dialog_ignored_version = 999.999.999` (no MicroG update dialog).
+YouTube Music (`default-settings/youtube-music.txt`):
+`?morphe_check_environment_warnings_issued = 2`,
+`?morphe_gms_core_update_dialog_ignored_version = 999.999.999` (no MicroG update dialog) and
+`morphe_splash_screen_style = DISABLED` (Appearance › Startup animation off, as in YouTube).
 Morphe does not run the environment check at the moment, so that one only matters if a later
 version turns it back on. The Photos (De-Vanced) build has no such warning.
 

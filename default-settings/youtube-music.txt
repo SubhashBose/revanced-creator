@@ -14,3 +14,6 @@
 # tapped "Ignore" on; default empty), so a very high version turns it off for good.
 # Update MicroG-RE from the CI artifact instead. '?' = skip it if Morphe removes the setting.
 ?morphe_gms_core_update_dialog_ignored_version = 999.999.999
+
+# Appearance > Startup animation: off
+morphe_splash_screen_style = DISABLED

@@ -1,4 +1,4 @@
-# revanced-creator (Morphe edition)
+# morphe-creator
 
 Builds patched YouTube, YouTube Music, Google Photos and MyGate apks with the
 [Morphe CLI](https://github.com/MorpheApp/morphe-desktop) and Morphe patch bundles,
@@ -43,7 +43,7 @@ prefix, patches repo). A row added there can be patched and is listed by `--list
 | `what_to_patch` | `youtube` | `youtube`, `youtube-music`, `google-photos`, `reddit`, `mygate` or `custom` |
 | `apk_version` | newest supported + uploaded | stock version to patch |
 | `apk_filename` | | local stock apk/apkm/xapk/apks; needed for `custom`, skips the download otherwise |
-| `apk_repo` | `$GITHUB_REPOSITORY` or `SubhashBose/revanced-creator` | repo whose releases hold the stock apks |
+| `apk_repo` | `$GITHUB_REPOSITORY` or `SubhashBose/morphe-creator` | repo whose releases hold the stock apks |
 | `patches_repo` | from the `APPS` table: `MorpheApp/morphe-patches`, `RookieEnough/De-Vanced` (photos), `bufferk/morphe-patches` (mygate) | GitHub repo of the `.mpp` bundle, or a local `.mpp` file |
 | `patches_tag`, `cli_tag` | latest release | pin a patches / CLI release tag, e.g. `v2.5.0` |
 | `force` | `0` | `1` = patch a version the bundle does not support: `apk_version`, a local `apk_filename`, or else the newest uploaded apk |

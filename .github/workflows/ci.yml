@@ -75,12 +75,12 @@ jobs:
           REVANCED_CREATOR_KEYSTORE: ${{ secrets.REVANCED_CREATOR_KEYSTORE }}
         run: |
           if [ -n "$REVANCED_CREATOR_KEYSTORE" ]; then
-            printf '%s' "$REVANCED_CREATOR_KEYSTORE" | base64 -d - > revanced-creator.keystore
+            printf '%s' "$REVANCED_CREATOR_KEYSTORE" | base64 -d - > morphe-creator.keystore
           fi
       - name: Get YouTube icon set
         if: matrix.app == 'youtube'
         run: |
-          curl -fsSLO 'https://github.com/SubhashBose/revanced-creator/releases/download/resources/YouTube-IconSet.zip'
+          curl -fsSLO "https://github.com/${{ github.repository }}/releases/download/resources/YouTube-IconSet.zip"
           unzip -q YouTube-IconSet.zip
           # the icon set uses ReVanced file names; Morphe expects morphe_adaptive_*_custom.png
           for f in YouTube-IconSet/mipmap-*/revanced_adaptive_*_custom.png; do
@@ -93,7 +93,7 @@ jobs:
         if: matrix.app == 'youtube-music'
         run: |
           # built by icons/yt-music/build.sh, uploaded to the 'resources' release
-          curl -fsSLO 'https://github.com/SubhashBose/revanced-creator/releases/download/resources/YTMusic-IconSet.zip' ||
+          curl -fsSLO "https://github.com/${{ github.repository }}/releases/download/resources/YTMusic-IconSet.zip" ||
             { echo "::error::upload YTMusic-IconSet.zip (icons/yt-music/build.sh) to the 'resources' release"; exit 1; }
           unzip -q YTMusic-IconSet.zip
       - name: Build ${{ matrix.name }}
@@ -118,9 +118,9 @@ jobs:
           fi
           # Morphe aborts if this keystore cannot be opened (wrong alias/password/format),
           # so a successful build with it means the apk is signed with it.
-          if [ -f revanced-creator.keystore ]; then
+          if [ -f morphe-creator.keystore ]; then
             echo "Signing with the keystore from the REVANCED_CREATOR_KEYSTORE secret"
-            additional_args="--keystore=revanced-creator.keystore --keystore-entry-alias=alias --keystore-entry-password=ReVanced $additional_args"
+            additional_args="--keystore=morphe-creator.keystore --keystore-entry-alias=alias --keystore-entry-password=ReVanced $additional_args"
           else
             echo "::warning::REVANCED_CREATOR_KEYSTORE secret is not set: ${{ matrix.name }} is signed with a new random key and cannot update earlier installs"
           fi
