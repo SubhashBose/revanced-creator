@@ -46,7 +46,7 @@ prefix, patches repo). A row added there can be patched and is listed by `--list
 | `apk_repo` | `$GITHUB_REPOSITORY` or `SubhashBose/revanced-creator` | repo whose releases hold the stock apks |
 | `patches_repo` | from the `APPS` table: `MorpheApp/morphe-patches`, `RookieEnough/De-Vanced` (photos), `bufferk/morphe-patches` (mygate) | GitHub repo of the `.mpp` bundle, or a local `.mpp` file |
 | `patches_tag`, `cli_tag` | latest release | pin a patches / CLI release tag, e.g. `v2.5.0` |
-| `force` | `0` | `1` = patch a version the bundle does not support |
+| `force` | `0` | `1` = patch a version the bundle does not support: `apk_version`, a local `apk_filename`, or else the newest uploaded apk |
 | `output_name` | `<app>` | name in the output file `morphe-<name>-<version>.apk`, e.g. `yt-music` |
 | `output_apk` | `morphe-<output_name>-<version>.apk` | output file (whole name) |
 | `additional_args` | | extra `morphe patch` arguments |
@@ -95,6 +95,10 @@ app keeps your value. Use `defaults_file=path/to/file.txt` for another file, or
 
 - **CI** (`ci.yml`): builds youtube, youtube-black, youtube-music, google-photos and mygate
   and downloads [MicroG-RE](https://github.com/MorpheApp/MicroG-RE).
+  "Run workflow" has two optional inputs: **versions**, stock versions per app such as
+  `mygate=7.42.0 youtube=21.40.1` (other apps build their newest supported uploaded version),
+  and **force**, to patch versions the bundle does not support. A forced build is not
+  guaranteed to work: patches that do not find their code in that version fail or do less.
   Secret `REVANCED_CREATOR_KEYSTORE` = base64 of the signing keystore (alias `alias`,
   password `ReVanced`).
 - **Push release / Push release pages**: publish the CI artifacts.

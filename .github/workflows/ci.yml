@@ -4,6 +4,19 @@ on:
 #    paths:
 #      - 'release-versions/*'
   workflow_dispatch:
+    inputs:
+      versions:
+        description: >-
+          Stock versions to build, per app, e.g. "mygate=7.42.0 youtube=21.40.1".
+          Apps not listed use the newest supported uploaded version.
+        type: string
+        default: ''
+      force:
+        description: >-
+          Force: patch versions the patches do not support (the versions above,
+          or the newest uploaded apk when no supported version is uploaded)
+        type: boolean
+        default: false
 
 # Patch names and why they are disabled: see PATCHES.md
 env:
@@ -90,7 +103,15 @@ jobs:
           output_name: ${{ matrix.out || matrix.app }}
           GITHUB_TOKEN: ${{ github.token }}
           MATRIX_ARGS: ${{ matrix.args }}
+          VERSIONS: ${{ inputs.versions }}
+          force: ${{ inputs.force && '1' || '0' }}
         run: |
+          for app_version in $VERSIONS; do
+            if [ "${app_version%%=*}" = "$what_to_patch" ]; then
+              export apk_version="${app_version#*=}"
+              echo "$what_to_patch version from the workflow input: $apk_version (force=$force)"
+            fi
+          done
           additional_args="$MATRIX_ARGS"
           if [ "$what_to_patch" = youtube ]; then
             additional_args="$YT_DISABLED $YT_BRANDING $additional_args"

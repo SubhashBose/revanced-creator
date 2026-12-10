@@ -20,7 +20,9 @@
 #                     Default: MorpheApp/morphe-patches (RookieEnough/De-Vanced for google-photos)
 #   patches_tag       release tag of patches_repo to use. Default: latest release
 #   cli_tag           release tag of MorpheApp/morphe-desktop to use. Default: latest release
-#   force             1 = patch even if apk_version is not supported by the patches
+#   force             1 = patch even if the patches do not support the version: the given
+#                     apk_version or local apk_filename, or else the newest uploaded apk
+#                     when no supported version is uploaded
 #   output_name       the <name> in the output file name morphe-<name>-<version>.apk
 #                     Default: what_to_patch
 #   output_apk        output file name. Default: morphe-<output_name>-<version>.apk
@@ -250,6 +252,12 @@ main() {
         [ -n "$apk_version" ] || apk_version=$(basename "$apk_filename" | grep -oE '[0-9]+(\.[0-9]+)+' | head -1)
         [ -n "$apk_version" ] || apk_version=custom
         out "${YELLOW}local apk      : $apk_filename${NC}"
+        # the version of a local apk is not checked here, so force=1 is simply passed on:
+        # without it Morphe skips the patches that do not support the apk's version
+        if [ "$force" = 1 ]; then
+            out "${RED}force=1: patching even if the patches do not support this version${NC}"
+            force_args=(--force)
+        fi
     else
         # versions the patches support, best first
         supported=()
@@ -343,6 +351,7 @@ main() {
     fi
     if [ "$applied" = 0 ]; then
         rm -f "$output_apk"
+        [ "$force" = 1 ] || out "${RED}is $apk_version a version the patches support? force=1 patches it anyway${NC}"
         die "no patch was applied to $apk_filename, exiting!"
     fi
     out "${BLUE}done: $output_apk${NC}"
