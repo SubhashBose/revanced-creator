@@ -73,6 +73,9 @@ jobs:
           for f in YouTube-IconSet/mipmap-*/revanced_adaptive_*_custom.png; do
             cp "$f" "${f/revanced_adaptive_/morphe_adaptive_}"
           done
+          # notification and themed (monochrome) icons; without them Morphe uses its own logo there
+          mkdir -p YouTube-IconSet/drawable
+          cp icons/youtube/morphe_notification_icon_custom.xml icons/youtube/morphe_adaptive_monochrome_custom.xml YouTube-IconSet/drawable/
       - name: Get YouTube Music icon set
         if: matrix.app == 'youtube-music'
         run: |

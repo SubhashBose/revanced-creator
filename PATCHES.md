@@ -29,7 +29,7 @@ coming back.
 | ReVanced (old CI) | Morphe | Now |
 |---|---|---|
 | Theme (`-d` normal, `-e` black) | Theme | `-d` normal; black: `-e` with `darkThemeColor=@android:color/black` |
-| Custom branding (`customName`, `customIcon`) | Custom branding (same option keys) | enabled; icon files copied to `morphe_adaptive_*_custom.png` |
+| Custom branding (`customName`, `customIcon`) | Custom branding (same option keys) | enabled; icon files copied to `morphe_adaptive_*_custom.png`, notification and themed icons added from `icons/youtube/` |
 | External downloads | Downloads (also adds in-app download) | disabled |
 | Hide autoplay button, Hide captions button, Hide player buttons | Hide player overlay buttons (one patch for all of them, plus cast button) | disabled |
 | Hide endscreen cards | Hide end screen cards | disabled |
@@ -106,6 +106,15 @@ Morphe builds use new package names (`app.morphe.android.youtube`,
 ReVanced apps instead of updating them. They need GmsCore; the CI ships
 [MicroG-RE](https://github.com/MorpheApp/MicroG-RE) (`app.revanced.android.gms`,
 so an installed ReVanced GmsCore keeps working too).
+
+## YouTube notification and themed icons
+
+`YouTube-IconSet.zip` has only the launcher PNGs. Without a notification icon Morphe shows its own
+logo in the status bar, so CI copies two vector icons from `icons/youtube/` into the set's
+`drawable/` folder. Both are traced from the icon set's own foreground, so they match it:
+`morphe_notification_icon_custom.xml` is the round icon as a white disc with the YouTube logo cut
+out, and `morphe_adaptive_monochrome_custom.xml` (Android's themed icons) is the logo alone, at the
+same size and place as in the launcher icon. Edit them there; nothing needs re-uploading.
 
 ## YouTube Music icon
 
